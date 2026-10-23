@@ -1,0 +1,6 @@
+{
+  "name": "Agent Roger 2.0 — AI Career Intelligence",
+  "description": "Evidence-based AI career intelligence platform evaluating candidate qualifications, recruiter screening, hiring manager assessment, and explainable weighted fit scoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

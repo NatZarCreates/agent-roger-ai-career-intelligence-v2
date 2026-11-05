@@ -11,7 +11,7 @@
 
 ---
 
-## 🌟 Overview
+##  Overview
 
 Job applications often suffer from opaque recruiter filters, generic resume-parsing tools that hallucinate missing qualifications, and misleading match scores that equate keyword density with hiring probability.
 
@@ -19,7 +19,7 @@ Job applications often suffer from opaque recruiter filters, generic resume-pars
 
 ---
 
-## 🚀 Key Capabilities
+##  Key Capabilities
 
 ### 1. Multi-Format Resume Ingestion
 - **Document Support:** Upload `.pdf`, `.docx`, `.txt`, `.md`, or paste resume text directly.
@@ -67,7 +67,7 @@ Scores are calculated programmatically on the server—never treated as a black-
 
 ---
 
-## 🛠️ Architecture & Tech Stack
+##  Architecture & Tech Stack
 
 ```
 Agent Roger 2.0
@@ -98,7 +98,7 @@ Agent Roger 2.0
 
 ---
 
-## 📦 Getting Started
+##  Getting Started
 
 ### Prerequisites
 - Node.js 20.x or higher
@@ -136,7 +136,7 @@ Open your browser at `http://localhost:3000`.
 
 ---
 
-## 🧪 Built-in Test Presets
+##  Built-in Test Presets
 
 Agent Roger 2.0 includes 3 realistic pre-configured scenarios accessible directly from the header:
 
@@ -152,7 +152,7 @@ Agent Roger 2.0 includes 3 realistic pre-configured scenarios accessible directl
 
 ---
 
-## 🔒 Privacy & Data Ethics
+##  Privacy & Data Ethics
 
 - **Zero Data Retention for Training:** Evaluated resumes and job postings are processed in-memory for inference and are never used to train external models.
 - **Decision-Support Boundary:** Scores indicate alignment depth based on submitted evidence—they are not statistical hiring guarantees or automated employment decisions.
@@ -160,6 +160,6 @@ Agent Roger 2.0 includes 3 realistic pre-configured scenarios accessible directl
 
 ---
 
-## 📄 License
+##  License
 
 This project is licensed under the [Apache License 2.0](LICENSE).

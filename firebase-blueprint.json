@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile storing career interests, onboarding preferences, and active resume context.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Private user email address (PII restricted to owner)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile avatar URL."
+        },
+        "interestedFields": {
+          "type": "array",
+          "description": "Selected career fields or industries of interest (max 15)."
+        },
+        "openToExploring": {
+          "type": "boolean",
+          "description": "Indicates the user wants cross-domain career discovery across all fields."
+        },
+        "careerStage": {
+          "type": "string",
+          "enum": [
+            "early_career",
+            "mid_level",
+            "senior_lead",
+            "executive",
+            "career_switcher"
+          ],
+          "description": "Current career stage for tailored guidance."
+        },
+        "targetRoleFocus": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional specific target role focus."
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Compensation, work location, and career goals preferences map."
+        },
+        "activeResumeText": {
+          "type": "string",
+          "maxLength": 60000,
+          "description": "Current active resume text for quick re-analysis."
+        },
+        "activeResumeFilename": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Filename of the uploaded or active resume."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether initial field & preference customization has been completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of most recent profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "interestedFields",
+        "openToExploring",
+        "careerStage",
+        "targetRoleFocus",
+        "preferences",
+        "activeResumeText",
+        "activeResumeFilename",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedDiscovery": {
+      "title": "SavedDiscovery",
+      "description": "Saved Resume Career Discovery result containing skills snapshot, career path comparisons, and Top 10 matched roles.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Candidate positioning headline generated from resume."
+        },
+        "experienceLevel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Inferred seniority level."
+        },
+        "selectedFields": {
+          "type": "array",
+          "description": "Career fields evaluated during discovery (max 15)."
+        },
+        "profileData": {
+          "type": "object",
+          "description": "Structured career discovery profile map including Top 10 roles and skills."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "headline",
+        "experienceLevel",
+        "selectedFields",
+        "profileData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedResumeDraft": {
+      "title": "SavedResumeDraft",
+      "description": "Saved resume version uploaded, improved, or built from scratch in Resume Studio.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Human-friendly title for this resume version."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["uploaded", "improved", "built"],
+          "description": "Origin of the resume draft."
+        },
+        "targetRole": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional target role this draft is tailored for."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000,
+          "description": "Full text content of the resume draft."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "sourceType",
+        "targetRole",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedJobAudit": {
+      "title": "SavedJobAudit",
+      "description": "Saved targeted 5-dimension job qualification dossier.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Analyzed job title."
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Analyzed company name."
+        },
+        "totalWeightedScore": {
+          "type": "number",
+          "description": "Programmatic weighted score (0 to 100)."
+        },
+        "fitTier": {
+          "type": "string",
+          "enum": [
+            "STRONG_MATCH",
+            "COMPETITIVE_MATCH",
+            "DEVELOPING_MATCH",
+            "SIGNIFICANT_GAPS"
+          ],
+          "description": "Classification tier."
+        },
+        "reportData": {
+          "type": "object",
+          "description": "Complete structured CareerIntelligenceReport map."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "jobTitle",
+        "companyName",
+        "totalWeightedScore",
+        "fitTier",
+        "reportData",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private career profile, selected fields, preferences, and active resume scoped strictly to the authenticated owner."
+    },
+    "/users/{userId}/discoveries/{discoveryId}": {
+      "schema": { "$ref": "#/entities/SavedDiscovery" },
+      "description": "Saved Career Discovery snapshots & Top 10 matched roles per user."
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/SavedResumeDraft" },
+      "description": "Saved resume versions built or improved in Resume Studio."
+    },
+    "/users/{userId}/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/SavedJobAudit" },
+      "description": "Saved targeted 5-dimension job qualification audit reports."
+    }
+  }
+}

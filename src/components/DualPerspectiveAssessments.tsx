@@ -5,16 +5,12 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  HelpCircle,
-  Tag,
-  DollarSign,
   Clock,
   MessageSquare,
   Compass,
   Cpu,
   Layers,
-  Sparkles,
-  ArrowRight
+  Sparkles
 } from 'lucide-react';
 import { RecruiterScreening, HiringManagerAssessment } from '../types/career';
 
@@ -34,20 +30,20 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
       case 'ADVANCE':
         return {
           label: 'Advance to Screen',
-          classes: 'bg-emerald-950/80 text-emerald-400 border-emerald-700',
+          classes: 'bg-emerald-50 text-[#059669] border-emerald-200',
           icon: CheckCircle2,
         };
       case 'REVIEW':
         return {
           label: 'Requires Secondary Review',
-          classes: 'bg-amber-950/80 text-amber-400 border-amber-700',
+          classes: 'bg-amber-50 text-[#D97706] border-amber-200',
           icon: AlertCircle,
         };
       case 'REJECT':
       default:
         return {
           label: 'Decline / Reject',
-          classes: 'bg-rose-950/80 text-rose-400 border-rose-700',
+          classes: 'bg-red-50 text-[#DC2626] border-red-200',
           icon: XCircle,
         };
     }
@@ -58,32 +54,32 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
       case 'STRONG_HIRE':
         return {
           label: 'Strong Hire',
-          classes: 'bg-emerald-950/80 text-emerald-300 border-emerald-600',
+          classes: 'bg-emerald-50 text-[#059669] border-emerald-200',
           icon: CheckCircle2,
         };
       case 'HIRE':
         return {
           label: 'Hire',
-          classes: 'bg-teal-950/80 text-teal-300 border-teal-600',
+          classes: 'bg-teal-50 text-[#0891B2] border-teal-200',
           icon: CheckCircle2,
         };
       case 'LEANING_HIRE':
         return {
           label: 'Leaning Hire',
-          classes: 'bg-cyan-950/80 text-cyan-300 border-cyan-600',
+          classes: 'bg-blue-50 text-[#155EEF] border-blue-200',
           icon: CheckCircle2,
         };
       case 'LEANING_NO':
         return {
           label: 'Leaning No Hire',
-          classes: 'bg-amber-950/80 text-amber-300 border-amber-600',
+          classes: 'bg-amber-50 text-[#D97706] border-amber-200',
           icon: AlertCircle,
         };
       case 'STRONG_NO':
       default:
         return {
           label: 'Strong No Hire',
-          classes: 'bg-rose-950/80 text-rose-300 border-rose-600',
+          classes: 'bg-red-50 text-[#DC2626] border-red-200',
           icon: XCircle,
         };
     }
@@ -98,43 +94,43 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
   return (
     <div id="perspective-assessments" className="space-y-6">
       {/* Header with Perspective Tabs */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-cyan-400" />
-              <h3 className="text-lg font-bold text-white tracking-tight">
+              <UserCheck className="w-5 h-5 text-[#155EEF]" />
+              <h3 className="text-base font-bold text-[#102A43] tracking-tight">
                 Dual-Perspective Career Assessments
               </h3>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#475569] mt-0.5 font-normal">
               Simulating Recruiter gatekeeping vs Engineering Hiring Manager architectural rigor
             </p>
           </div>
 
           {/* Perspective Switcher */}
-          <div className="flex items-center gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-1.5 p-1 bg-[#F3F6FB] rounded-lg border border-slate-200">
             <button
               onClick={() => setActiveTab('recruiter')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'recruiter'
-                  ? 'bg-cyan-600 text-white shadow-md shadow-cyan-900/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  ? 'bg-[#155EEF] text-white shadow-xs'
+                  : 'text-[#475569] hover:text-[#102A43]'
               }`}
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-3.5 h-3.5" />
               <span>1. Recruiter Screening</span>
             </button>
 
             <button
               onClick={() => setActiveTab('hiringManager')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'hiringManager'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  ? 'bg-[#155EEF] text-white shadow-xs'
+                  : 'text-[#475569] hover:text-[#102A43]'
               }`}
             >
-              <Briefcase className="w-4 h-4" />
+              <Briefcase className="w-3.5 h-3.5" />
               <span>2. Hiring Manager Evaluation</span>
             </button>
           </div>
@@ -144,39 +140,39 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
         {activeTab === 'recruiter' && (
           <div className="mt-5 space-y-6">
             {/* Top Verdict Banner */}
-            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="bg-[#F3F6FB] border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-bold border ${recBadge.classes}`}>
                     <RecIcon className="w-3.5 h-3.5" />
                     {recBadge.label}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">Stage: Initial Resume Screen</span>
+                  <span className="text-xs text-[#475569] font-mono">Stage: Initial Resume Screen</span>
                 </div>
-                <p className="text-xs text-slate-300 pt-1">
+                <p className="text-xs text-[#102A43] pt-1 font-medium">
                   {recruiterScreening.verdictSummary}
                 </p>
               </div>
 
               {/* Experience and Compensation Viability */}
               <div className="flex flex-wrap sm:flex-nowrap gap-3 text-xs font-mono">
-                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg">
-                  <div className="text-slate-400 text-[10px]">EXPERIENCE FOUND</div>
-                  <div className="text-cyan-300 font-bold">{recruiterScreening.yearsExperienceFound}</div>
-                  <div className="text-[10px] text-slate-500">Req: {recruiterScreening.yearsExperienceRequired}</div>
+                <div className="bg-white border border-slate-200 p-2.5 rounded-lg shadow-2xs">
+                  <div className="text-[#475569] text-xs uppercase font-sans font-bold">EXPERIENCE FOUND</div>
+                  <div className="text-[#155EEF] font-black text-sm">{recruiterScreening.yearsExperienceFound}</div>
+                  <div className="text-xs text-[#475569]">Req: {recruiterScreening.yearsExperienceRequired}</div>
                 </div>
 
-                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg">
-                  <div className="text-slate-400 text-[10px]">COMPENSATION VIABILITY</div>
-                  <div className="text-emerald-400 font-bold">{recruiterScreening.compensationAssessment}</div>
+                <div className="bg-white border border-slate-200 p-2.5 rounded-lg shadow-2xs">
+                  <div className="text-[#475569] text-xs uppercase font-sans font-bold">COMPENSATION VIABILITY</div>
+                  <div className="text-[#059669] font-black text-sm">{recruiterScreening.compensationAssessment}</div>
                 </div>
               </div>
             </div>
 
             {/* Quick Disqualifiers Table */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-cyan-400" />
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#102A43] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#155EEF]" />
                 Quick Disqualifier Checks (Recruiter Knock-Out Criteria)
               </h4>
 
@@ -184,22 +180,22 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
                 {recruiterScreening.quickDisqualifiers.map((chk, idx) => (
                   <div
                     key={idx}
-                    className={`p-3 rounded-xl border flex items-start gap-3 bg-slate-950/60 ${
+                    className={`p-3 rounded-xl border flex items-start gap-3 bg-white shadow-2xs ${
                       chk.passed
-                        ? 'border-emerald-900/50 text-slate-300'
-                        : 'border-rose-900/60 text-slate-300'
+                        ? 'border-emerald-200 text-[#102A43]'
+                        : 'border-red-200 text-[#102A43]'
                     }`}
                   >
                     <div className="mt-0.5">
                       {chk.passed ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <CheckCircle2 className="w-4 h-4 text-[#059669]" />
                       ) : (
-                        <XCircle className="w-4 h-4 text-rose-400" />
+                        <XCircle className="w-4 h-4 text-[#DC2626]" />
                       )}
                     </div>
                     <div className="space-y-0.5 text-xs">
-                      <div className="font-semibold text-white">{chk.check}</div>
-                      <div className="text-slate-400 leading-snug">{chk.evidence}</div>
+                      <div className="font-bold text-[#102A43]">{chk.check}</div>
+                      <div className="text-[#475569] leading-snug">{chk.evidence}</div>
                     </div>
                   </div>
                 ))}
@@ -209,13 +205,13 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
             {/* Keyword Alignment (Matched vs Missing) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               {/* Matched Keywords */}
-              <div className="bg-slate-950/70 border border-emerald-900/40 rounded-xl p-4 space-y-2">
+              <div className="bg-emerald-50/40 border border-emerald-200 rounded-xl p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span className="text-xs font-bold text-[#065F46] uppercase tracking-wider flex items-center gap-1.5 font-mono">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
                     Keywords Matched in Resume
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-800">
+                  <span className="text-xs font-mono text-[#065F46] bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-200 font-bold">
                     {recruiterScreening.keywordsMatched.length} terms
                   </span>
                 </div>
@@ -223,7 +219,7 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
                   {recruiterScreening.keywordsMatched.map((kw, idx) => (
                     <span
                       key={idx}
-                      className="text-xs px-2.5 py-1 rounded-md bg-emerald-950/60 text-emerald-300 border border-emerald-800/80 font-mono"
+                      className="text-xs px-2.5 py-1 rounded-md bg-white text-[#065F46] border border-emerald-200 font-mono shadow-2xs font-medium"
                     >
                       ✓ {kw}
                     </span>
@@ -232,13 +228,13 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
               </div>
 
               {/* Missing Keywords */}
-              <div className="bg-slate-950/70 border border-rose-900/40 rounded-xl p-4 space-y-2">
+              <div className="bg-red-50/40 border border-red-200 rounded-xl p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <XCircle className="w-3.5 h-3.5" />
+                  <span className="text-xs font-bold text-[#991B1B] uppercase tracking-wider flex items-center gap-1.5 font-mono">
+                    <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
                     JD Keywords Missing / Unmatched
                   </span>
-                  <span className="text-[10px] font-mono text-rose-400 bg-rose-950 px-2 py-0.5 rounded-full border border-rose-800">
+                  <span className="text-xs font-mono text-[#991B1B] bg-red-100 px-2.5 py-0.5 rounded-full border border-red-200 font-bold">
                     {recruiterScreening.keywordsMissing.length} terms
                   </span>
                 </div>
@@ -246,7 +242,7 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
                   {recruiterScreening.keywordsMissing.map((kw, idx) => (
                     <span
                       key={idx}
-                      className="text-xs px-2.5 py-1 rounded-md bg-rose-950/60 text-rose-300 border border-rose-800/80 font-mono"
+                      className="text-xs px-2.5 py-1 rounded-md bg-white text-[#991B1B] border border-red-200 font-mono shadow-2xs font-medium"
                     >
                       ✗ {kw}
                     </span>
@@ -256,12 +252,12 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
             </div>
 
             {/* Screener Notes */}
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1">
-              <div className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+            <div className="bg-[#F3F6FB] border border-slate-200 rounded-xl p-4 space-y-1">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#155EEF] flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5" />
                 Recruiter Screening Notes
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed font-sans">
+              <p className="text-xs text-[#102A43] leading-relaxed font-sans font-normal">
                 {recruiterScreening.screenerNotes}
               </p>
             </div>
@@ -272,66 +268,66 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
         {activeTab === 'hiringManager' && (
           <div className="mt-5 space-y-6">
             {/* Top Verdict Banner */}
-            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="bg-[#F3F6FB] border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-bold border ${hmBadge.classes}`}>
                     <HMIcon className="w-3.5 h-3.5" />
                     {hmBadge.label}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">Stage: Engineering Leadership Assessment</span>
+                  <span className="text-xs text-[#475569] font-mono">Stage: Engineering Leadership Assessment</span>
                 </div>
-                <p className="text-xs text-slate-300 pt-1">
+                <p className="text-xs text-[#102A43] pt-1 font-medium">
                   {hiringManagerAssessment.verdictSummary}
                 </p>
               </div>
 
               {hiringManagerAssessment.growthPotential && (
-                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg text-xs font-mono max-w-xs">
-                  <div className="text-indigo-400 text-[10px] font-bold uppercase">Growth Trajectory</div>
-                  <div className="text-slate-300 text-[11px] leading-snug">{hiringManagerAssessment.growthPotential}</div>
+                <div className="bg-white border border-slate-200 p-2.5 rounded-lg text-xs font-mono max-w-xs shadow-2xs">
+                  <div className="text-[#155EEF] text-xs font-bold uppercase font-sans">Growth Trajectory</div>
+                  <div className="text-[#102A43] text-xs leading-snug font-medium mt-0.5">{hiringManagerAssessment.growthPotential}</div>
                 </div>
               )}
             </div>
 
             {/* Depth Dimensions Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
-                <div className="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="bg-[#F3F6FB]/70 border border-slate-200 rounded-xl p-4 space-y-1.5">
+                <div className="text-xs font-bold text-[#155EEF] uppercase tracking-wider flex items-center gap-1.5">
                   <Cpu className="w-3.5 h-3.5" />
                   Technical Competence & Production Depth
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-[#475569] leading-relaxed">
                   {hiringManagerAssessment.technicalCompetenceDepth}
                 </p>
               </div>
 
-              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
-                <div className="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="bg-[#F3F6FB]/70 border border-slate-200 rounded-xl p-4 space-y-1.5">
+                <div className="text-xs font-bold text-[#0891B2] uppercase tracking-wider flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5" />
                   Architectural Scope & Systemic Impact
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-[#475569] leading-relaxed">
                   {hiringManagerAssessment.architecturalScopeAndImpact}
                 </p>
               </div>
 
-              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
-                <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="bg-[#F3F6FB]/70 border border-slate-200 rounded-xl p-4 space-y-1.5">
+                <div className="text-xs font-bold text-[#059669] uppercase tracking-wider flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5" />
                   Autonomy & Engineering Leadership
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-[#475569] leading-relaxed">
                   {hiringManagerAssessment.autonomyAndLeadership}
                 </p>
               </div>
 
-              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
-                <div className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="bg-[#F3F6FB]/70 border border-slate-200 rounded-xl p-4 space-y-1.5">
+                <div className="text-xs font-bold text-[#6366F1] uppercase tracking-wider flex items-center gap-1.5">
                   <UserCheck className="w-3.5 h-3.5" />
                   Team Dynamics & Technical Culture Fit
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-[#475569] leading-relaxed">
                   {hiringManagerAssessment.teamAndCultureFit}
                 </p>
               </div>
@@ -340,11 +336,11 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
             {/* Technical Interview Probes */}
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#102A43] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#155EEF]" />
                   Recommended Hiring Manager Technical Interview Probes
                 </h4>
-                <span className="text-[11px] text-slate-500 font-mono">
+                <span className="text-xs text-[#475569] font-mono font-semibold">
                   {hiringManagerAssessment.interviewProbes.length} tailored probes
                 </span>
               </div>
@@ -353,26 +349,26 @@ export const DualPerspectiveAssessments: React.FC<DualPerspectiveAssessmentsProp
                 {hiringManagerAssessment.interviewProbes.map((probe, idx) => (
                   <div
                     key={idx}
-                    className="bg-slate-950 border border-slate-800/90 rounded-xl p-4 space-y-2 hover:border-slate-700 transition-all"
+                    className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 hover:border-[#155EEF]/50 transition-all shadow-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-[#155EEF] border border-blue-200">
                         Probe #{idx + 1}: {probe.topic}
                       </span>
                     </div>
 
-                    <div className="text-xs font-semibold text-white pl-2 border-l-2 border-indigo-500">
-                      "{probe.sampleQuestion}"
+                    <div className="text-xs sm:text-sm font-bold text-[#102A43] pl-2.5 border-l-4 border-l-[#155EEF]">
+                      &quot;{probe.sampleQuestion}&quot;
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1">
-                      <div className="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800/80">
-                        <span className="text-emerald-400 font-bold block mb-0.5">Expected Senior Depth:</span>
-                        <span className="text-slate-300">{probe.expectedDepth}</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                      <div className="bg-[#F3F6FB] p-2.5 rounded-lg border border-slate-200">
+                        <span className="text-[#059669] font-bold block mb-0.5">Expected Senior Depth:</span>
+                        <span className="text-[#475569] font-normal">{probe.expectedDepth}</span>
                       </div>
-                      <div className="bg-rose-950/20 p-2.5 rounded-lg border border-rose-900/30">
-                        <span className="text-rose-400 font-bold block mb-0.5">Red Flags to Watch For:</span>
-                        <span className="text-slate-300">{probe.redFlags}</span>
+                      <div className="bg-red-50/50 p-2.5 rounded-lg border border-red-200">
+                        <span className="text-[#DC2626] font-bold block mb-0.5">Red Flags to Watch For:</span>
+                        <span className="text-[#475569] font-normal">{probe.redFlags}</span>
                       </div>
                     </div>
                   </div>

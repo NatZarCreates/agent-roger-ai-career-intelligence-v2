@@ -1,0 +1,412 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net — default deny everything not explicitly matched
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Global Primitives & Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Pillar 5: Total Array Guarding (bounded size + index-0 element check)
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 120));
+    }
+
+    // Pillar 2: Validation Blueprints matching firebase-blueprint.json verbatim
+    function isValidPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasAll([
+          'targetSalary',
+          'minSalary',
+          'currency',
+          'compensationFlexibility',
+          'workLocationPreference',
+          'targetLocations',
+          'careerGoals',
+          'currentLevel'
+        ])
+        && prefs.keys().hasOnly([
+          'targetSalary',
+          'minSalary',
+          'currency',
+          'compensationFlexibility',
+          'workLocationPreference',
+          'targetLocations',
+          'careerGoals',
+          'currentLevel'
+        ])
+        && prefs.targetSalary is number && prefs.targetSalary >= 0 && prefs.targetSalary <= 10000000
+        && prefs.minSalary is number && prefs.minSalary >= 0 && prefs.minSalary <= 10000000
+        && prefs.currency is string && prefs.currency.size() >= 1 && prefs.currency.size() <= 10
+        && prefs.compensationFlexibility in ['strict', 'moderate', 'highly_flexible', 'equity_leaning']
+        && prefs.workLocationPreference in ['remote_only', 'hybrid', 'onsite', 'flexible']
+        && prefs.targetLocations is string && prefs.targetLocations.size() <= 200
+        && isValidStringList(prefs.careerGoals, 15)
+        && prefs.currentLevel is string && prefs.currentLevel.size() <= 100;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'email',
+        'interestedFields',
+        'openToExploring',
+        'careerStage',
+        'targetRoleFocus',
+        'preferences',
+        'activeResumeText',
+        'activeResumeFilename',
+        'onboardingCompleted',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'email',
+        'photoURL',
+        'interestedFields',
+        'openToExploring',
+        'careerStage',
+        'targetRoleFocus',
+        'preferences',
+        'activeResumeText',
+        'activeResumeFilename',
+        'onboardingCompleted',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+      && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+      && isValidStringList(data.interestedFields, 15)
+      && data.openToExploring is bool
+      && data.careerStage in ['early_career', 'mid_level', 'senior_lead', 'executive', 'career_switcher']
+      && data.targetRoleFocus is string && data.targetRoleFocus.size() <= 160
+      && isValidPreferences(data.preferences)
+      && data.activeResumeText is string && data.activeResumeText.size() <= 60000
+      && data.activeResumeFilename is string && data.activeResumeFilename.size() <= 200
+      && data.onboardingCompleted is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDiscovery(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'headline',
+        'experienceLevel',
+        'selectedFields',
+        'profileData',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'headline',
+        'experienceLevel',
+        'selectedFields',
+        'profileData',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 200
+      && data.experienceLevel is string && data.experienceLevel.size() >= 1 && data.experienceLevel.size() <= 80
+      && isValidStringList(data.selectedFields, 15)
+      && data.profileData is map
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidResumeDraft(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'sourceType',
+        'targetRole',
+        'content',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'sourceType',
+        'targetRole',
+        'content',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.sourceType in ['uploaded', 'improved', 'built']
+      && data.targetRole is string && data.targetRole.size() <= 160
+      && data.content is string && data.content.size() >= 1 && data.content.size() <= 60000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidJobAudit(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'jobTitle',
+        'companyName',
+        'totalWeightedScore',
+        'fitTier',
+        'reportData',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'jobTitle',
+        'companyName',
+        'totalWeightedScore',
+        'fitTier',
+        'reportData',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 160
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+      && data.totalWeightedScore is number && data.totalWeightedScore >= 0 && data.totalWeightedScore <= 100
+      && data.fitTier in ['STRONG_MATCH', 'COMPETITIVE_MATCH', 'DEVELOPING_MATCH', 'SIGNIFICANT_GAPS']
+      && data.reportData is map
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Private User Profiles (Pillar 6 PII Isolation — strictly owner-only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update career interests, onboarding & preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'interestedFields',
+            'openToExploring',
+            'careerStage',
+            'targetRoleFocus',
+            'preferences',
+            'onboardingCompleted',
+            'updatedAt'
+          ]) ||
+          // Action: Update active resume text & filename
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeResumeText',
+            'activeResumeFilename',
+            'updatedAt'
+          ]) ||
+          // Action: Full profile + resume sync
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'interestedFields',
+            'openToExploring',
+            'careerStage',
+            'targetRoleFocus',
+            'preferences',
+            'activeResumeText',
+            'activeResumeFilename',
+            'onboardingCompleted',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection 1: Saved Career Discoveries (Top 10 Matched Roles & Skills Profile)
+      match /discoveries/{discoveryId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(discoveryId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(discoveryId)
+          && isOwner(userId)
+          && isValidDiscovery(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(discoveryId)
+          && isOwner(userId)
+          && isValidDiscovery(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'headline',
+            'experienceLevel',
+            'selectedFields',
+            'profileData',
+            'updatedAt'
+          ])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(discoveryId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+
+      // Subcollection 2: Saved Resume Studio Drafts (Uploaded / Improved / Built)
+      match /resumes/{resumeId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && isValidResumeDraft(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && isValidResumeDraft(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'sourceType',
+            'targetRole',
+            'content',
+            'updatedAt'
+          ])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+
+      // Subcollection 3: Saved Targeted 5-Dimension Job Audits
+      match /audits/{auditId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && isValidJobAudit(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && isValidJobAudit(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'jobTitle',
+            'companyName',
+            'totalWeightedScore',
+            'fitTier',
+            'reportData',
+            'updatedAt'
+          ])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+    }
+  }
+}

@@ -6,6 +6,8 @@ export type HiringManagerRecommendation = 'STRONG_HIRE' | 'HIRE' | 'LEANING_HIRE
 
 export type FitTier = 'STRONG_MATCH' | 'COMPETITIVE_MATCH' | 'DEVELOPING_MATCH' | 'SIGNIFICANT_GAPS';
 
+export type CareerStage = 'early_career' | 'mid_level' | 'senior_lead' | 'executive' | 'career_switcher';
+
 export interface CareerPreferences {
   targetSalary: number;
   minSalary: number;
@@ -15,6 +17,21 @@ export interface CareerPreferences {
   targetLocations: string;
   careerGoals: string[];
   currentLevel: string;
+}
+
+export interface UserCareerProfile {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL?: string;
+  interestedFields: string[];
+  openToExploring: boolean;
+  careerStage: CareerStage;
+  targetRoleFocus: string;
+  preferences: CareerPreferences;
+  activeResumeText: string;
+  activeResumeFilename: string;
+  onboardingCompleted: boolean;
 }
 
 export interface MandatoryRequirement {
@@ -98,7 +115,7 @@ export interface CareerIntelligenceReport {
   jobTitle: string;
   companyName: string;
   candidateName?: string;
-  
+
   // Fit Score
   totalWeightedScore: number; // 0 - 100
   fitTier: FitTier;
@@ -107,7 +124,7 @@ export interface CareerIntelligenceReport {
   provisionalReason?: string;
   compensationDisclosed: boolean;
   jobSalaryRangeProvided?: string;
-  
+
   // Dimensions
   dimensions: {
     technicalCompetency: DimensionScore;
@@ -152,3 +169,182 @@ export interface AnalysisInputPayload {
   preferences: CareerPreferences;
 }
 
+// --- Career Discovery & Top 10 Matched Jobs ---
+
+export interface CandidateSkillItem {
+  name: string;
+  category: 'Technical' | 'Leadership' | 'Domain' | 'Tools & Platforms' | 'Communication';
+  proficiency: 'Expert' | 'Proficient' | 'Familiar';
+  evidence: string;
+}
+
+export interface TransferableStrength {
+  strength: string;
+  explanation: string;
+  applicableFields: string[];
+}
+
+export interface CareerPathComparison {
+  field: string;
+  readinessScore: number; // 0 - 100
+  readinessLabel: 'Ready Now' | 'Strong Contender' | 'Bridgeable Pivot' | 'Longer-Term Stretch';
+  summary: string;
+  topAdvantage: string;
+  primaryGap: string;
+}
+
+export interface SkillGapRecommendation {
+  skill: string;
+  priority: 'High' | 'Medium' | 'Low';
+  impact: string;
+  howToClose: string;
+}
+
+export interface TopMatchedJob {
+  rank: number; // 1..10
+  jobTitle: string;
+  field: string;
+  matchScore: number; // 0 - 100
+  qualificationStatus: 'Automatically Qualified' | 'Strong Fit' | 'High-Potential Pivot';
+  estimatedSalaryRange: string;
+  whyYouQualify: string;
+  matchingSkills: string[];
+  gapsToWatch: string[];
+  searchQuery: string;
+}
+
+export interface CareerDiscoveryProfile {
+  id: string;
+  generatedAt: string;
+  headline: string;
+  experienceLevel: string;
+  estimatedYearsExperience: string;
+  executiveOverview: string;
+  selectedFields: string[];
+  openToExploring: boolean;
+  coreSkills: CandidateSkillItem[];
+  transferableStrengths: TransferableStrength[];
+  careerPathComparisons: CareerPathComparison[];
+  skillGapsToClose: SkillGapRecommendation[];
+  topMatchedJobs: TopMatchedJob[];
+}
+
+// --- Live Public Job Search (Google Search Grounding) ---
+
+export interface LiveJobOpening {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  workType: 'Remote' | 'Hybrid' | 'On-site' | 'Not specified';
+  salaryRange: string;
+  postedHint: string;
+  summary: string;
+  whyItFits: string;
+  applyUrl: string;
+  sourceName: string;
+}
+
+export interface GroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface JobSearchResponse {
+  query: string;
+  location: string;
+  workMode: string;
+  searchedAt: string;
+  marketNote: string;
+  openings: LiveJobOpening[];
+  groundingSources: GroundingSource[];
+}
+
+// --- AI Resume Studio (Improver & Guided Builder) ---
+
+export interface ResumeBulletRewrite {
+  section: string;
+  before: string;
+  after: string;
+  reason: string;
+}
+
+export interface ResumeImprovementResult {
+  overallDiagnosis: string;
+  clarityScore: number;
+  atsReadinessScore: number;
+  impactScore: number;
+  keyUpgrades: ResumeBulletRewrite[];
+  recommendedKeywords: string[];
+  formattingRecommendations: string[];
+  improvedResumeText: string;
+}
+
+export interface ResumeExperienceEntry {
+  id: string;
+  roleTitle: string;
+  organization: string;
+  location: string;
+  dates: string;
+  notes: string;
+}
+
+export interface ResumeEducationEntry {
+  id: string;
+  institution: string;
+  credential: string;
+  year: string;
+  highlights: string;
+}
+
+export interface ResumeBuilderInput {
+  fullName: string;
+  email: string;
+  phone: string;
+  location: string;
+  linkedinOrPortfolio: string;
+  targetFieldOrRole: string;
+  careerStage: CareerStage;
+  backgroundSummary: string;
+  experiences: ResumeExperienceEntry[];
+  education: ResumeEducationEntry[];
+  skillsRaw: string;
+  certificationsOrAwards: string;
+}
+
+export interface BuiltResumeResult {
+  headline: string;
+  professionalSummary: string;
+  coreCompetencies: string[];
+  formattedResumeText: string;
+  builderNotes: string[];
+  nextStepTips: string[];
+}
+
+// --- Curated Career Fields ---
+
+export const CAREER_FIELD_OPTIONS: { id: string; label: string; description: string }[] = [
+  { id: 'Software & AI Engineering', label: 'Software & AI Engineering', description: 'Full-stack, backend, ML, platform, and systems engineering' },
+  { id: 'Data & Analytics', label: 'Data & Analytics', description: 'Data science, BI analytics, data engineering, and insights' },
+  { id: 'Product Management', label: 'Product Management', description: 'Product strategy, roadmaps, discovery, and technical PM' },
+  { id: 'Cloud, DevOps & Security', label: 'Cloud, DevOps & Security', description: 'SRE, infrastructure, cybersecurity, and cloud architecture' },
+  { id: 'UX, UI & Product Design', label: 'UX, UI & Product Design', description: 'User research, interaction design, design systems, and creative' },
+  { id: 'Marketing & Growth', label: 'Marketing & Growth', description: 'Digital marketing, brand strategy, SEO, content, and demand gen' },
+  { id: 'Sales & Business Development', label: 'Sales & Business Development', description: 'Account executive, partnerships, SDR, and revenue operations' },
+  { id: 'Operations & Project Management', label: 'Operations & Project Management', description: 'Program management, supply chain, business ops, and chief of staff' },
+  { id: 'Finance & Accounting', label: 'Finance & Accounting', description: 'FP&A, financial analysis, accounting, risk, and corporate finance' },
+  { id: 'Customer Success & Support', label: 'Customer Success & Support', description: 'Client onboarding, solutions engineering, and account growth' },
+  { id: 'Healthcare & Life Sciences', label: 'Healthcare & Life Sciences', description: 'Clinical ops, health tech, biotech, and care coordination' },
+  { id: 'HR, Recruiting & People Ops', label: 'HR, Recruiting & People Ops', description: 'Talent acquisition, HRBP, L&D, and organizational culture' },
+  { id: 'Consulting & Strategy', label: 'Consulting & Strategy', description: 'Management consulting, corporate strategy, and transformation' },
+  { id: 'Education & Training', label: 'Education & Training', description: 'Instructional design, enablement, teaching, and edtech' },
+  { id: 'Legal, Risk & Compliance', label: 'Legal, Risk & Compliance', description: 'Governance, regulatory compliance, privacy, and contracts' },
+];
+
+export const CAREER_STAGE_LABELS: Record<CareerStage, { label: string; hint: string }> = {
+  early_career: { label: 'Early Career / Recent Grad', hint: '0–2 years · exploring strengths & entry-to-associate paths' },
+  mid_level: { label: 'Mid-Level Professional', hint: '3–6 years · expanding ownership & stepping into senior roles' },
+  senior_lead: { label: 'Senior / Lead / Manager', hint: '7–12 years · high impact, architecture, or team leadership' },
+  executive: { label: 'Staff / Director / Executive', hint: '12+ years · org-wide strategy, principal scope, or VP+' },
+  career_switcher: { label: 'Career Switcher / Cross-Domain', hint: 'Leveraging transferable skills into a new field or role' },
+};

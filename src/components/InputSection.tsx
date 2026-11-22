@@ -1,25 +1,28 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import {
   FileText,
   Upload,
   Briefcase,
   Play,
-  Sparkles,
   SlidersHorizontal,
   Trash2,
   CheckCircle2,
   Building,
   DollarSign,
   MapPin,
-  HelpCircle,
   FileCheck,
   AlertCircle,
   Loader2,
-  FileSpreadsheet,
-  Edit3
+  Edit3,
+  ShieldCheck,
+  ShieldAlert,
+  Eye,
+  Lock
 } from 'lucide-react';
 import { CareerPreferences } from '../types/career';
-import { SAMPLE_PRESETS, SamplePreset } from '../data/sampleData';
+import { SamplePreset } from '../data/sampleData';
+import { anonymizeResume } from '../utils/resumeAnonymizer';
+import { DemoScenariosSection } from './DemoScenariosSection';
 
 interface InputSectionProps {
   resumeText: string;
@@ -38,6 +41,8 @@ interface InputSectionProps {
   isLoading: boolean;
   loadingStep: string;
   onLoadPreset: (preset: SamplePreset) => void;
+  isAnonymizeEnabled: boolean;
+  setIsAnonymizeEnabled: (enabled: boolean) => void;
 }
 
 export const InputSection: React.FC<InputSectionProps> = ({
@@ -57,6 +62,8 @@ export const InputSection: React.FC<InputSectionProps> = ({
   isLoading,
   loadingStep,
   onLoadPreset,
+  isAnonymizeEnabled,
+  setIsAnonymizeEnabled,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -66,6 +73,11 @@ export const InputSection: React.FC<InputSectionProps> = ({
     filename: string;
     wordCount: number;
   } | null>(null);
+  const [activeResumeTab, setActiveResumeTab] = useState<'source' | 'anonymized'>('source');
+
+  const anonymizedResult = useMemo(() => {
+    return anonymizeResume(resumeText);
+  }, [resumeText]);
 
   const handleFileUpload = async (file: File) => {
     if (!file) return;
@@ -174,54 +186,33 @@ export const InputSection: React.FC<InputSectionProps> = ({
   const canAnalyze = resumeText.trim().length > 50 && jobDescriptionText.trim().length > 50 && !isLoading && !isParsingDoc;
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner with Presets & Guidance */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-900/90 to-cyan-950/40 border border-slate-800 rounded-2xl p-5 shadow-xl">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/80 border border-cyan-800/80 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              Evidence-Based Decision Engine
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Evaluate Candidate Fit Against Job Requirements
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl leading-relaxed">
-              Agent Roger audits mandatory qualifications, tests claims directly against candidate evidence without fabrication, and computes an explainable 5-dimension weighted score.
-            </p>
-          </div>
-
-          {/* Quick preset trigger pills */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-            <span className="text-xs text-slate-400 font-medium whitespace-nowrap">Instant Test Presets:</span>
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => {
-                    setDocumentMetadata(null);
-                    setUploadError(null);
-                    onLoadPreset(preset);
-                  }}
-                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-700/60 transition-all text-left"
-                >
-                  <div className="w-2 h-2 rounded-full bg-cyan-400 group-hover:scale-125 transition-transform" />
-                  <div>
-                    <div className="text-xs font-medium text-slate-200 group-hover:text-cyan-300">
-                      {preset.jobTitle.split(' ').slice(0, 3).join(' ')}
-                    </div>
-                    <div className="text-[10px] text-slate-500 font-mono">
-                      Expected {preset.expectedScore}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+    <div className="space-y-7 max-w-6xl mx-auto">
+      {/* Clean Editorial Header */}
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8">
+        <div className="space-y-1.5">
+          <p className="text-xs sm:text-sm font-semibold text-[#0052FF] tracking-tight">
+            Targeted 5-Dimension Job Audit
+          </p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B192C] tracking-tight">
+            Benchmark your resume against a specific job posting
+          </h2>
+          <p className="text-sm sm:text-base text-[#475569] max-w-2xl leading-relaxed">
+            Audit mandatory requirements, verify qualifications directly against resume evidence without fabrication, and generate a recruiter-ready 5-dimension fit report.
+          </p>
         </div>
       </div>
 
-      {/* Main Two-Column Inputs */}
+      {/* Consolidated Collapsible Demo Scenarios Section */}
+      <DemoScenariosSection
+        onSelectPreset={(preset) => {
+          setDocumentMetadata(null);
+          setUploadError(null);
+          onLoadPreset(preset);
+        }}
+        defaultExpanded={false}
+      />
+
+      {/* Main Two-Column Document Inputs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column: Candidate Resume */}
         <div
@@ -229,19 +220,42 @@ export const InputSection: React.FC<InputSectionProps> = ({
           onDragLeave={handleDrag}
           onDragOver={handleDrag}
           onDrop={handleDrop}
-          className={`flex flex-col rounded-2xl border transition-all bg-slate-900/90 shadow-xl overflow-hidden ${
-            dragActive ? 'border-cyan-500 ring-2 ring-cyan-500/20' : 'border-slate-800'
+          className={`relative flex flex-col rounded-3xl border transition-all duration-200 bg-white overflow-hidden ${
+            dragActive
+              ? 'border-[#0052FF] ring-2 ring-[#0052FF]/20 bg-[#F0F5FF]/40'
+              : 'border-slate-200/80 hover:border-slate-300'
           }`}
         >
+          {/* Drag & Drop Visual Overlay */}
+          {dragActive && (
+            <div className="absolute inset-0 z-30 bg-[#0052FF]/5 backdrop-blur-[1px] border-2 border-dashed border-[#0052FF] rounded-3xl flex flex-col items-center justify-center pointer-events-none p-6 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-white border border-[#0052FF]/30 flex items-center justify-center text-[#0052FF] mb-3">
+                <Upload className="w-6 h-6" />
+              </div>
+              <p className="text-base font-bold text-[#0B192C]">Drop your resume document here</p>
+              <p className="text-xs text-[#475569] mt-1">Supports PDF, DOCX, TXT, or Markdown (up to 10MB)</p>
+            </div>
+          )}
+
           {/* Header */}
-          <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-cyan-950/80 text-cyan-400 border border-cyan-800">
+          <div className="px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#F0F5FF] text-[#0052FF] flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-white">Candidate Resume / CV</h3>
-                <span className="text-[11px] text-slate-400">PDF, Word (.docx), Markdown, or Paste text</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B192C] tracking-tight">
+                    Candidate Resume / CV
+                  </h3>
+                  {isAnonymizeEnabled && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488]">
+                      <Lock className="w-3 h-3" />
+                      <span>Anonymized</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#64748B] mt-0.5">Upload a PDF/DOCX or paste resume text</p>
               </div>
             </div>
 
@@ -259,18 +273,18 @@ export const InputSection: React.FC<InputSectionProps> = ({
                 type="button"
                 disabled={isParsingDoc}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors border border-slate-700"
-                title="Upload PDF, DOCX, TXT, or MD resume file"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                title="Upload PDF, Word, Markdown, or text file"
               >
                 {isParsingDoc ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
-                    <span>Parsing...</span>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0052FF]" />
+                    <span>Extracting...</span>
                   </>
                 ) : (
                   <>
-                    <Upload className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Upload PDF / DOCX</span>
+                    <Upload className="w-3.5 h-3.5 text-[#0052FF]" />
+                    <span>Upload Document</span>
                   </>
                 )}
               </button>
@@ -283,90 +297,201 @@ export const InputSection: React.FC<InputSectionProps> = ({
                     setDocumentMetadata(null);
                     setUploadError(null);
                   }}
-                  className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors"
-                  title="Clear resume text"
+                  className="p-2 text-[#64748B] hover:text-[#DC2626] hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                  title="Clear resume"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
               )}
             </div>
           </div>
 
-          {/* Upload Error Banner if any */}
+          {/* Privacy Anonymization Control Strip */}
+          <div className="px-6 py-3 bg-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isAnonymizeEnabled}
+                onChange={(e) => {
+                  setIsAnonymizeEnabled(e.target.checked);
+                  if (!e.target.checked && activeResumeTab === 'anonymized') {
+                    setActiveResumeTab('source');
+                  }
+                }}
+                className="w-4 h-4 rounded border-slate-300 text-[#0052FF] focus:ring-[#0052FF]/20 cursor-pointer accent-[#0052FF]"
+              />
+              <span className="flex items-center gap-1.5 font-semibold text-[#0B192C]">
+                <ShieldCheck className={`w-4 h-4 ${isAnonymizeEnabled ? 'text-[#0D9488]' : 'text-[#64748B]'}`} />
+                <span>Anonymize personal identifiers before evaluation</span>
+              </span>
+            </label>
+
+            {isAnonymizeEnabled && (
+              <div className="inline-flex rounded-xl bg-[#F8FAFC] p-0.5 border border-slate-200/80 text-xs font-medium self-end sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setActiveResumeTab('source')}
+                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    activeResumeTab === 'source'
+                      ? 'bg-white text-[#0B192C] font-semibold shadow-2xs'
+                      : 'text-[#64748B] hover:text-[#0B192C]'
+                  }`}
+                >
+                  Original
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveResumeTab('anonymized')}
+                  className={`px-3 py-1 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    activeResumeTab === 'anonymized'
+                      ? 'bg-[#0052FF] text-white font-semibold'
+                      : 'text-[#64748B] hover:text-[#0B192C]'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Redacted ({anonymizedResult.totalRedactionsCount})</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Anonymization Notice */}
+          {isAnonymizeEnabled && (
+            <div className="px-6 py-2.5 bg-[#F0FDFA] border-b border-teal-200/70 text-xs text-[#115E59] flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <span className="font-semibold">Client-side privacy active:</span> Names, emails, phone numbers, and profile links are sanitized locally before analysis. Work history, skills, and metrics remain intact.
+              </div>
+            </div>
+          )}
+
+          {/* Extracted Document Preview Notice Banner */}
+          {documentMetadata && (
+            <div className="px-6 py-2.5 bg-[#F0F5FF] border-b border-blue-200/70 text-[#0B192C] text-xs flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileCheck className="w-4 h-4 text-[#0052FF] shrink-0" />
+                <span className="truncate">
+                  Extracted from <strong>{documentMetadata.filename}</strong> ({documentMetadata.wordCount.toLocaleString()} words)
+                </span>
+              </div>
+              <span className="text-xs text-[#0052FF] font-semibold inline-flex items-center gap-1 shrink-0">
+                <Edit3 className="w-3.5 h-3.5" /> Editable
+              </span>
+            </div>
+          )}
+
+          {/* Upload Error Banner */}
           {uploadError && (
-            <div className="px-4 py-2.5 bg-rose-950/80 border-b border-rose-800 text-rose-200 text-xs flex items-center justify-between gap-2">
+            <div className="px-6 py-2.5 bg-red-50 border-b border-red-200 text-[#DC2626] text-xs flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                <span>{uploadError}</span>
+                <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
+                <span className="font-medium">{uploadError}</span>
               </div>
               <button
+                type="button"
                 onClick={() => setUploadError(null)}
-                className="text-rose-400 hover:text-white font-mono text-[11px]"
+                className="text-[#DC2626] hover:text-red-800 font-semibold text-xs cursor-pointer"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          {/* Extracted Document Preview Notice Banner */}
-          {documentMetadata && (
-            <div className="px-4 py-2 bg-cyan-950/70 border-b border-cyan-800/80 text-cyan-300 text-xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileCheck className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-                <span>
-                  Extracted from <strong className="text-white">{documentMetadata.filename}</strong> ({documentMetadata.wordCount} words) — <span className="text-cyan-200">Editable preview below</span>
-                </span>
-              </div>
-              <span className="text-[10px] text-cyan-400 font-mono flex items-center gap-1">
-                <Edit3 className="w-3 h-3" /> Ready to Edit
-              </span>
-            </div>
-          )}
+          {/* Sleek Client-Facing Document Canvas */}
+          <div className="p-5 sm:p-6 flex-1 flex flex-col bg-white">
+            {activeResumeTab === 'source' ? (
+              <div className="flex-1 flex flex-col relative rounded-2xl border border-slate-200/80 focus-within:border-[#0052FF] focus-within:ring-2 focus-within:ring-[#0052FF]/10 transition-all bg-[#FAFBFD] focus-within:bg-white overflow-hidden">
+                <textarea
+                  value={resumeText}
+                  onChange={(e) => setResumeText(e.target.value)}
+                  placeholder={`Paste candidate resume or CV here, or upload a document above.
 
-          {/* Text Area */}
-          <div className="p-4 flex-1 flex flex-col">
-            <textarea
-              value={resumeText}
-              onChange={(e) => setResumeText(e.target.value)}
-              placeholder="Paste candidate resume or CV here, or upload a PDF/DOCX document above.
 Include work experience, technical stack, responsibilities, quantified achievements, and education.
 
 Example:
 ALEX MERCER
-Senior Software Engineer with 7+ years of experience engineering high-scale distributed backend systems..."
-              className="w-full flex-1 min-h-[380px] p-3.5 bg-slate-950/80 border border-slate-800 focus:border-cyan-500 rounded-xl text-slate-200 placeholder:text-slate-600 font-mono text-xs leading-relaxed focus:outline-none resize-none selection:bg-cyan-500/30"
-            />
-
-            {/* Footer metrics */}
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-800/60 font-mono">
-              <div className="flex items-center gap-3">
-                <span>{resumeWordCount} words</span>
-                <span>{resumeText.length} characters</span>
+Senior Software Engineer with 7+ years of experience engineering high-scale distributed backend systems...`}
+                  className="w-full flex-1 min-h-[380px] lg:min-h-[420px] p-5 bg-transparent text-[#0B192C] placeholder:text-[#94A3B8] font-sans text-[14.5px] leading-[1.65] focus:outline-none resize-none custom-scrollbar"
+                />
               </div>
+            ) : (
+              <div className="flex-1 flex flex-col space-y-3">
+                {/* Clean Unboxed Redactions Summary */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[#334155]">
+                    <span className="font-semibold text-[#0B192C]">Sanitized:</span>
+                    {anonymizedResult.redactions.length > 0 ? (
+                      <span className="text-[#0052FF] font-medium">
+                        {anonymizedResult.redactions
+                          .map((r) => `${r.description} (${r.count})`)
+                          .join(' · ')}
+                      </span>
+                    ) : (
+                      <span className="text-[#64748B]">No direct contact identifiers detected</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveResumeTab('source')}
+                    className="text-[#0052FF] hover:text-[#0041CC] font-semibold text-xs cursor-pointer whitespace-nowrap"
+                  >
+                    Switch to Original
+                  </button>
+                </div>
+
+                <div className="flex-1 flex flex-col rounded-2xl border border-blue-200/80 bg-[#F8FAFC] overflow-hidden">
+                  <textarea
+                    readOnly
+                    value={anonymizedResult.anonymizedText}
+                    className="w-full flex-1 min-h-[340px] lg:min-h-[380px] p-5 bg-transparent text-[#0B192C] font-sans text-[14.5px] leading-[1.65] focus:outline-none resize-none custom-scrollbar"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Clean Unboxed Footer Metrics */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#64748B] font-mono tabular-nums">
+                <span>{resumeWordCount.toLocaleString()} words</span>
+                <span aria-hidden="true">·</span>
+                <span>{resumeText.length.toLocaleString()} chars</span>
+                {isAnonymizeEnabled && anonymizedResult.totalRedactionsCount > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#0D9488] font-semibold font-sans">
+                      {anonymizedResult.totalRedactionsCount} redactions active
+                    </span>
+                  </>
+                )}
+              </div>
+
               <div>
                 {resumeText.length > 50 ? (
-                  <span className="text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> Ready for analysis
+                  <span className="inline-flex items-center gap-1.5 text-[#0D9488] font-semibold text-xs">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Document ready</span>
                   </span>
                 ) : (
-                  <span className="text-slate-500">Provide at least 50 chars</span>
+                  <span className="text-[#94A3B8] font-medium">Enter at least 50 characters</span>
                 )}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Job Description & Target Info */}
-        <div className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl overflow-hidden">
+        {/* Right Column: Target Job Description */}
+        <div className="flex flex-col rounded-3xl border border-slate-200/80 hover:border-slate-300 transition-all duration-200 bg-white overflow-hidden">
           {/* Header */}
-          <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-indigo-950/80 text-indigo-400 border border-indigo-800">
+          <div className="px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]/80 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#F0FDFA] text-[#0D9488] flex items-center justify-center shrink-0">
                 <Briefcase className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-white">Target Job Description</h3>
-                <span className="text-[11px] text-slate-400">Position specs, compensation, and mandatory requirements</span>
+                <h3 className="text-sm sm:text-base font-bold text-[#0B192C] tracking-tight">
+                  Target Job Description
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">Role title, compensation range, and full job posting</p>
               </div>
             </div>
 
@@ -374,81 +499,81 @@ Senior Software Engineer with 7+ years of experience engineering high-scale dist
               <button
                 type="button"
                 onClick={() => setJobDescriptionText('')}
-                className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors"
+                className="p-2 text-[#64748B] hover:text-[#DC2626] hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
                 title="Clear job description"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <div className="p-4 flex-1 flex flex-col space-y-3">
+          <div className="p-5 sm:p-6 flex-1 flex flex-col space-y-4 bg-white">
             {/* Job Metadata inputs */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1 flex items-center gap-1">
-                  <Briefcase className="w-3 h-3 text-cyan-400" /> Job Title
+                <label className="block text-xs font-semibold text-[#475569] mb-1.5 flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-[#0052FF]" /> Job Title
                 </label>
                 <input
                   type="text"
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
                   placeholder="e.g. Staff AI Platform Engineer"
-                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-cyan-500 font-medium"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-[#0B192C] text-sm font-medium focus:outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/10 placeholder:text-[#94A3B8] transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1 flex items-center gap-1">
-                  <Building className="w-3 h-3 text-cyan-400" /> Company / Organization
+                <label className="block text-xs font-semibold text-[#475569] mb-1.5 flex items-center gap-1.5">
+                  <Building className="w-3.5 h-3.5 text-[#0052FF]" /> Company / Organization
                 </label>
                 <input
                   type="text"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   placeholder="e.g. Synthetix Cloud Labs"
-                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-cyan-500 font-medium"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-[#0B192C] text-sm font-medium focus:outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/10 placeholder:text-[#94A3B8] transition-all"
                 />
               </div>
             </div>
 
-            {/* Manual Compensation Override / Range Input */}
-            <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 space-y-1.5">
+            {/* Compensation Bracket */}
+            <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1">
-                  <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Job Advertised Compensation / Verified Range (Optional)</span>
+                <label className="text-xs font-semibold text-[#0B192C] flex items-center gap-1.5">
+                  <DollarSign className="w-4 h-4 text-[#0D9488]" />
+                  <span>Advertised Compensation Bracket (Optional)</span>
                 </label>
                 {manualJobSalaryRange && (
                   <button
                     type="button"
                     onClick={() => setManualJobSalaryRange('')}
-                    className="text-[10px] text-slate-500 hover:text-slate-300"
+                    className="text-xs text-[#0052FF] hover:text-[#0041CC] font-semibold cursor-pointer"
                   >
-                    Clear override
+                    Clear
                   </button>
                 )}
               </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={manualJobSalaryRange}
-                  onChange={(e) => setManualJobSalaryRange(e.target.value)}
-                  placeholder="e.g. $185,000 - $225,000 base (Leave blank if omitted from posting)"
-                  className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-700/80 rounded-lg text-white text-xs font-mono focus:outline-none focus:border-cyan-500 placeholder:text-slate-600"
-                />
-              </div>
-              <p className="text-[10px] text-slate-400 leading-tight">
-                * Note: If compensation is omitted from the job posting and left blank here, it will be marked <strong className="text-amber-400 font-semibold">NOT DISCLOSED</strong> and a provisional fit score will be calculated by redistributing weight across the 4 verified dimensions.
+              <input
+                type="text"
+                value={manualJobSalaryRange}
+                onChange={(e) => setManualJobSalaryRange(e.target.value)}
+                placeholder="e.g. $185,000 - $225,000 base (leave blank if omitted)"
+                className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-[#0B192C] text-sm focus:outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/10 placeholder:text-[#94A3B8] transition-all"
+              />
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                If omitted from the posting, compensation is marked <span className="font-semibold text-[#D97706]">Not Disclosed</span> and a provisional score is calculated across the 4 verified dimensions.
               </p>
             </div>
 
-            {/* Text Area */}
+            {/* Sleek Job Posting Text Area */}
             <div className="flex-1 flex flex-col">
-              <textarea
-                value={jobDescriptionText}
-                onChange={(e) => setJobDescriptionText(e.target.value)}
-                placeholder="Paste the full job posting here...
+              <div className="flex-1 flex flex-col rounded-2xl border border-slate-200/80 focus-within:border-[#0052FF] focus-within:ring-2 focus-within:ring-[#0052FF]/10 transition-all bg-[#FAFBFD] focus-within:bg-white overflow-hidden">
+                <textarea
+                  value={jobDescriptionText}
+                  onChange={(e) => setJobDescriptionText(e.target.value)}
+                  placeholder={`Paste the full job posting here...
+
 Include responsibilities, mandatory minimum qualifications, preferred technologies, compensation brackets, and team context.
 
 Example:
@@ -456,23 +581,27 @@ Synthetix Cloud Labs is hiring a Staff AI Platform Engineer.
 Compensation: $185,000 - $225,000 Base Salary + Equity
 Mandatory Requirements:
 - 6+ years professional backend engineering experience
-- Production expertise in Go or Python..."
-                className="w-full flex-1 min-h-[250px] p-3.5 bg-slate-950/80 border border-slate-800 focus:border-cyan-500 rounded-xl text-slate-200 placeholder:text-slate-600 font-mono text-xs leading-relaxed focus:outline-none resize-none selection:bg-cyan-500/30"
-              />
+- Production expertise in Go or Python...`}
+                  className="w-full flex-1 min-h-[260px] lg:min-h-[290px] p-5 bg-transparent text-[#0B192C] placeholder:text-[#94A3B8] font-sans text-[14.5px] leading-[1.65] focus:outline-none resize-none custom-scrollbar"
+                />
+              </div>
 
-              {/* Footer metrics */}
-              <div className="mt-3 flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-800/60 font-mono">
-                <div className="flex items-center gap-3">
-                  <span>{jdWordCount} words</span>
-                  <span>{jobDescriptionText.length} characters</span>
+              {/* Clean Unboxed Footer Metrics */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                <div className="flex items-center gap-2 text-[#64748B] font-mono tabular-nums">
+                  <span>{jdWordCount.toLocaleString()} words</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{jobDescriptionText.length.toLocaleString()} chars</span>
                 </div>
+
                 <div>
                   {jobDescriptionText.length > 50 ? (
-                    <span className="text-emerald-400 flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> Ready for analysis
+                    <span className="inline-flex items-center gap-1.5 text-[#0D9488] font-semibold text-xs">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Posting ready</span>
                     </span>
                   ) : (
-                    <span className="text-slate-500">Provide at least 50 chars</span>
+                    <span className="text-[#94A3B8] font-medium">Enter at least 50 characters</span>
                   )}
                 </div>
               </div>
@@ -481,66 +610,57 @@ Mandatory Requirements:
         </div>
       </div>
 
-      {/* Preferences Summary Strip & Run Action Bar */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        {/* Configured Preferences Summary */}
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="text-slate-400 font-medium flex items-center gap-1.5">
-            <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
-            <span>Active Parameters:</span>
-          </div>
-
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
-            <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-            <span>
-              Target: <strong className="text-white">${preferences.targetSalary.toLocaleString()}</strong> (Min: ${preferences.minSalary.toLocaleString()})
-            </span>
-          </div>
-
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
-            <MapPin className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="capitalize">{preferences.workLocationPreference.replace('_', ' ')}</span>
-          </div>
-
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
-            <span className="text-indigo-400 font-medium">Flexibility:</span>
-            <span className="capitalize">{preferences.compensationFlexibility.replace('_', ' ')}</span>
-          </div>
-
+      {/* Clean Unboxed Parameters Strip & Primary Run Action */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm text-[#475569]">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B192C]">
+            <SlidersHorizontal className="w-4 h-4 text-[#0052FF]" />
+            <span>Parameters:</span>
+          </span>
+          <span className="font-mono tabular-nums text-[#0B192C]">
+            Target <strong>${preferences.targetSalary.toLocaleString()}</strong> (Min ${preferences.minSalary.toLocaleString()})
+          </span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span className="inline-flex items-center gap-1 capitalize">
+            <MapPin className="w-3.5 h-3.5 text-[#0D9488]" />
+            {preferences.workLocationPreference.replace('_', ' ')}
+          </span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span className="capitalize">
+            {preferences.compensationFlexibility.replace('_', ' ')} flexibility
+          </span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
           <button
             type="button"
             onClick={onOpenPreferences}
-            className="text-xs text-cyan-400 hover:text-cyan-300 hover:underline font-medium"
+            className="text-[#0052FF] hover:text-[#0041CC] font-semibold cursor-pointer whitespace-nowrap"
           >
-            Customize Parameters →
+            Customize
           </button>
         </div>
 
-        {/* Primary Action Button */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onRunAnalysis}
-            disabled={!canAnalyze}
-            className={`w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-sm tracking-wide transition-all shadow-lg ${
-              canAnalyze
-                ? 'bg-gradient-to-r from-cyan-500 via-indigo-600 to-cyan-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-cyan-900/40 hover:shadow-cyan-900/70 hover:scale-[1.01] active:scale-[0.99] cursor-pointer'
-                : 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed shadow-none'
-            }`}
-          >
-            {isLoading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>{loadingStep || 'Analyzing Evidence...'}</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-white" />
-                <span>Run Career Intelligence Analysis</span>
-              </>
-            )}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onRunAnalysis}
+          disabled={!canAnalyze}
+          className={`w-full lg:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all whitespace-nowrap shrink-0 ${
+            canAnalyze
+              ? 'bg-[#0052FF] hover:bg-[#0041CC] text-white cursor-pointer active:scale-[0.99]'
+              : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+          }`}
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-white" />
+              <span>{loadingStep || 'Analyzing Evidence...'}</span>
+            </>
+          ) : (
+            <>
+              <Play className="w-4 h-4 fill-white" />
+              <span>Run Career Intelligence Analysis</span>
+            </>
+          )}
+        </button>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, Download, Printer, FileText, CheckCircle2 } from 'lucide-react';
+import { X, Copy, Check, Download, Printer, FileText } from 'lucide-react';
 import { CareerIntelligenceReport } from '../types/career';
 
 interface ExportModalProps {
@@ -159,32 +159,32 @@ ${report.applicationAdvice.salaryNegotiationStrategy}
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      <div className="bg-slate-900 border border-slate-700 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-fade-in">
+      <div className="bg-white border border-slate-200 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
+        <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-[#F3F6FB]/80">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-cyan-950 border border-cyan-800 text-cyan-400">
+            <div className="p-2 rounded-lg bg-[#155EEF]/10 border border-[#155EEF]/20 text-[#155EEF]">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">Export Career Intelligence Dossier</h2>
-              <p className="text-xs text-slate-400">Share or archive full report as Markdown, JSON, or Print Document</p>
+              <h2 className="text-base font-bold text-[#102A43]">Export Career Intelligence Dossier</h2>
+              <p className="text-xs text-[#475569]">Share or archive full report as Markdown, JSON, or Print Document</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-[#475569] hover:text-[#102A43] hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Action Toolbar */}
-        <div className="p-4 bg-slate-950/40 border-b border-slate-800 flex flex-wrap items-center gap-3">
+        <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-center gap-3">
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#155EEF] hover:bg-[#1048C6] text-white shadow-xs transition-colors cursor-pointer"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? 'Copied to Clipboard!' : 'Copy Markdown'}</span>
@@ -192,40 +192,40 @@ ${report.applicationAdvice.salaryNegotiationStrategy}
 
           <button
             onClick={handleDownloadMarkdown}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#F3F6FB] hover:bg-slate-200 text-[#102A43] border border-slate-200 transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 text-[#475569]" />
             <span>Download .MD</span>
           </button>
 
           <button
             onClick={handleDownloadJson}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#F3F6FB] hover:bg-slate-200 text-[#102A43] border border-slate-200 transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 text-[#475569]" />
             <span>Download .JSON</span>
           </button>
 
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors ml-auto"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#F3F6FB] hover:bg-slate-200 text-[#102A43] border border-slate-200 transition-colors ml-auto cursor-pointer"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4 text-[#475569]" />
             <span>Print / PDF</span>
           </button>
         </div>
 
         {/* Preview Markdown Box */}
-        <div className="p-5 overflow-y-auto flex-1 font-mono text-xs bg-slate-950 text-slate-300 leading-relaxed selection:bg-cyan-500/30">
+        <div className="p-5 overflow-y-auto flex-1 font-mono text-xs bg-[#0B1D2D] text-[#E2E8F0] leading-relaxed selection:bg-[#155EEF]/40 custom-scrollbar-subtle">
           <pre className="whitespace-pre-wrap">{generateMarkdown()}</pre>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/70 text-xs text-slate-400">
-          <span>{report.totalWeightedScore}/100 Weighted Score</span>
+        <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-[#F3F6FB]/80 text-xs text-[#475569]">
+          <span className="font-bold text-[#102A43]">{report.totalWeightedScore}/100 Weighted Score</span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white"
+            className="px-4 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-50 text-[#102A43] border border-slate-200 shadow-2xs cursor-pointer"
           >
             Close
           </button>

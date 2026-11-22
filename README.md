@@ -11,7 +11,7 @@
 
 ---
 
-##  Overview
+## 🌟 Overview
 
 Job applications often suffer from opaque recruiter filters, generic resume-parsing tools that hallucinate missing qualifications, and misleading match scores that equate keyword density with hiring probability.
 
@@ -19,7 +19,7 @@ Job applications often suffer from opaque recruiter filters, generic resume-pars
 
 ---
 
-##  Key Capabilities
+## 🚀 Key Capabilities
 
 ### 1. Multi-Format Resume Ingestion
 - **Document Support:** Upload `.pdf`, `.docx`, `.txt`, `.md`, or paste resume text directly.
@@ -67,7 +67,7 @@ Scores are calculated programmatically on the server—never treated as a black-
 
 ---
 
-##  Architecture & Tech Stack
+## 🛠️ Architecture & Tech Stack
 
 ```
 Agent Roger 2.0
@@ -98,7 +98,7 @@ Agent Roger 2.0
 
 ---
 
-##  Getting Started
+## 📦 Getting Started
 
 ### Prerequisites
 - Node.js 20.x or higher
@@ -107,8 +107,8 @@ Agent Roger 2.0
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/agent-roger-career-intelligence.git
-cd agent-roger-career-intelligence
+git clone https://github.com/NatZarCreates/agent-roger-ai-career-intelligence-v2.git
+cd agent-roger-ai-career-intelligence-v2
 ```
 
 ### 2. Install Dependencies
@@ -136,7 +136,7 @@ Open your browser at `http://localhost:3000`.
 
 ---
 
-##  Built-in Test Presets
+## 🧪 Built-in Test Presets
 
 Agent Roger 2.0 includes 3 realistic pre-configured scenarios accessible directly from the header:
 
@@ -152,14 +152,15 @@ Agent Roger 2.0 includes 3 realistic pre-configured scenarios accessible directl
 
 ---
 
-##  Privacy & Data Ethics
+## 🔒 Privacy & Data Ethics
 
-- **Zero Data Retention for Training:** Evaluated resumes and job postings are processed in-memory for inference and are never used to train external models.
-- **Decision-Support Boundary:** Scores indicate alignment depth based on submitted evidence—they are not statistical hiring guarantees or automated employment decisions.
+- **Zero Persistent Application Storage:** Evaluated resumes and job postings are processed in-memory for the duration of the analysis request and are never stored in an application database or retained on persistent disk storage.
+- **Client-Side Resume Anonymization:** Enables client-side redaction of candidate names, emails, phone numbers, LinkedIn/GitHub profiles, personal websites, and street addresses prior to transmission.
+- **Decision-Support Boundary:** Scores indicate qualification alignment depth based on submitted evidence—they are not statistical hiring guarantees or automated employment decisions.
 - **No Hallucinated Credentials:** The system never recommends fabricating qualifications or deleting legitimate work experience.
 
 ---
 
-##  License
+## 📄 License
 
 This project is licensed under the [Apache License 2.0](LICENSE).

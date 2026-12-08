@@ -45,21 +45,21 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F3F6FB] flex items-center justify-center p-6">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-sm space-y-4">
-            <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-200 text-[#DC2626] flex items-center justify-center">
+        <div className="min-h-screen bg-[#F4F2ED] flex items-center justify-center p-6">
+          <div className="bg-white border border-[#E5E2D9] rounded-2xl max-w-md w-full p-6 shadow-xs space-y-4">
+            <div className="w-11 h-11 rounded-xl bg-[#FDF3F3] border border-[#EFCACA] text-[#B43C3C] flex items-center justify-center">
               <AlertCircle className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#102A43]">Something went wrong</h2>
-              <p className="text-sm text-[#475569] mt-1 leading-relaxed">
+              <h2 className="text-lg font-bold text-[#1A2736]">Something went wrong</h2>
+              <p className="text-sm text-[#52606D] mt-1 leading-relaxed">
                 {this.state.errorMessage}
               </p>
             </div>
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#155EEF] hover:bg-[#1048C6] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="ar-btn-primary px-4 py-2.5 text-sm"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Reload Workspace</span>

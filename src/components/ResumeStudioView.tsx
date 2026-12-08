@@ -1,32 +1,28 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Sparkles,
-  FileEdit,
-  Plus,
-  Trash2,
-  Upload,
-  Loader2,
   CheckCircle2,
-  AlertCircle,
-  Copy,
-  Check,
-  Download,
-  Printer,
-  Bookmark,
-  Compass,
-  Wand2,
-  ArrowRight,
+  FileEdit,
   FileText,
+  Lock,
+  ShieldCheck,
+  Trash2,
+  Wand2,
 } from 'lucide-react';
 import {
   BuiltResumeResult,
   CareerDiscoveryProfile,
   CareerStage,
-  CAREER_STAGE_LABELS,
   ResumeBuilderInput,
   ResumeImprovementResult,
 } from '../types/career';
 import { SavedResumeDraftItem } from '../contexts/AuthContext';
+import { normalizeCondensedResumeText } from '../utils/resumeFormatter';
+import { computeDeterministicResumeDiagnostics } from '../utils/resumeDiagnostic';
+import { ResumeFocusMode } from './resume/resumeStudioHelpers';
+import { ResumeImproverWorkspace } from './resume/ResumeImproverWorkspace';
+import { ResumeBuilderWorkspace } from './resume/ResumeBuilderWorkspace';
+import { DraftingFolioIllustration } from './ui/EditorialMotifs';
+import editorialResumeImg from '../assets/images/editorial_resume_studio_1795104457801.jpg';
 
 interface ResumeStudioViewProps {
   initialMode?: 'improve' | 'build';
@@ -50,14 +46,39 @@ interface ResumeStudioViewProps {
   onPromptSignIn: () => void;
 }
 
-const EMPTY_BUILDER: ResumeBuilderInput = {
+const StudioMastheadPhoto: React.FC = () => {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div className="w-full h-36 bg-[#EAF1F8]/75 flex items-center justify-center">
+        <DraftingFolioIllustration className="w-20 h-20" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={editorialResumeImg}
+      alt="Clean editorial stationery and resume drafting desk"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="w-full h-36 object-cover"
+    />
+  );
+};
+
+const createEmptyBuilder = (
+  stage: CareerStage,
+  targetRole = ''
+): ResumeBuilderInput => ({
   fullName: '',
   email: '',
   phone: '',
   location: '',
   linkedinOrPortfolio: '',
-  targetFieldOrRole: '',
-  careerStage: 'early_career',
+  targetFieldOrRole: targetRole,
+  careerStage: stage,
   backgroundSummary: '',
   experiences: [
     {
@@ -80,7 +101,7 @@ const EMPTY_BUILDER: ResumeBuilderInput = {
   ],
   skillsRaw: '',
   certificationsOrAwards: '',
-};
+});
 
 const STARTER_BUILDER_EXAMPLE: ResumeBuilderInput = {
   fullName: 'Jordan Taylor',
@@ -121,7 +142,8 @@ const STARTER_BUILDER_EXAMPLE: ResumeBuilderInput = {
       highlights: 'Coursework in Business Analytics, Operations Management, and Statistics',
     },
   ],
-  skillsRaw: 'Excel (Pivot Tables, VLOOKUP), Google Sheets, SQL Basics, Project Scheduling, Inventory Forecasting, Stakeholder Communication, Notion, Salesforce',
+  skillsRaw:
+    'Excel (Pivot Tables, VLOOKUP), Google Sheets, SQL Basics, Project Scheduling, Inventory Forecasting, Stakeholder Communication, Notion, Salesforce',
   certificationsOrAwards: 'Google Project Management Certificate (In Progress)',
 };
 
@@ -142,11 +164,11 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   onPromptSignIn,
 }) => {
   const [studioMode, setStudioMode] = useState<'improve' | 'build'>(initialMode);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Improver state
   const [targetRole, setTargetRole] = useState(initialTargetRole);
-  const [focusMode, setFocusMode] = useState<'impact' | 'ats' | 'pivot' | 'executive'>('impact');
+  const [focusMode, setFocusMode] = useState<ResumeFocusMode>('impact');
+  const [uploadedFilename, setUploadedFilename] = useState<string | null>(null);
   const [isImproving, setIsImproving] = useState(false);
   const [improveError, setImproveError] = useState<string | null>(null);
   const [improvement, setImprovement] = useState<ResumeImprovementResult | null>(null);
@@ -154,17 +176,15 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   const [isParsingDoc, setIsParsingDoc] = useState(false);
 
   // Builder state
-  const [builderInput, setBuilderInput] = useState<ResumeBuilderInput>({
-    ...EMPTY_BUILDER,
-    careerStage,
-    targetFieldOrRole: initialTargetRole || '',
-  });
+  const [builderInput, setBuilderInput] = useState<ResumeBuilderInput>(() =>
+    createEmptyBuilder(careerStage, initialTargetRole || '')
+  );
   const [isBuilding, setIsBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   const [builtResult, setBuiltResult] = useState<BuiltResumeResult | null>(null);
   const [editableBuiltText, setEditableBuiltText] = useState('');
 
-  // Shared action state
+  // Shared feedback state
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -175,18 +195,41 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   useEffect(() => {
     if (initialTargetRole) {
       setTargetRole(initialTargetRole);
+      setBuilderInput((prev) =>
+        prev.targetFieldOrRole.trim()
+          ? prev
+          : { ...prev, targetFieldOrRole: initialTargetRole }
+      );
     }
   }, [initialTargetRole]);
+
+  useEffect(() => {
+    return () => {
+      document.body.classList.remove('printing-resume-sheet');
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!resumeText.trim()) {
+      setUploadedFilename(null);
+    }
+  }, [resumeText]);
 
   const handleUploadForImprover = async (file: File) => {
     if (!file) return;
     setImproveError(null);
+    if (file.size > 10 * 1024 * 1024) {
+      setImproveError('File is too large. Please upload a PDF or DOCX smaller than 10MB.');
+      return;
+    }
+
     setIsParsingDoc(true);
     try {
       const lower = file.name.toLowerCase();
       if (lower.endsWith('.txt') || lower.endsWith('.md') || lower.endsWith('.text')) {
         const txt = await file.text();
         setResumeText(txt);
+        setUploadedFilename(file.name);
       } else if (lower.endsWith('.pdf') || lower.endsWith('.docx')) {
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -202,11 +245,13 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to parse document.');
         setResumeText(data.text);
+        setUploadedFilename(file.name);
       } else {
         throw new Error('Please upload a PDF, DOCX, TXT, or MD file.');
       }
-    } catch (err: any) {
-      setImproveError(err?.message || 'Upload failed.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Upload failed.';
+      setImproveError(message);
     } finally {
       setIsParsingDoc(false);
     }
@@ -215,7 +260,9 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   const handleRunImprove = async () => {
     if (isImproving) return;
     if (resumeText.trim().length < 30) {
-      setImproveError('Please paste or upload at least 30 characters of resume text to improve.');
+      setImproveError(
+        'Please paste or upload at least 30 characters of resume text to improve.'
+      );
       return;
     }
 
@@ -236,10 +283,12 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
       const typed = data as ResumeImprovementResult;
-      setImprovement(typed);
-      setEditableImprovedText(typed.improvedResumeText);
-    } catch (err: any) {
-      setImproveError(err?.message || 'Unable to improve resume.');
+      const formattedText = normalizeCondensedResumeText(typed.improvedResumeText);
+      setImprovement({ ...typed, improvedResumeText: formattedText });
+      setEditableImprovedText(formattedText);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to improve resume.';
+      setImproveError(message);
     } finally {
       setIsImproving(false);
     }
@@ -259,10 +308,12 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
       const typed = data as BuiltResumeResult;
-      setBuiltResult(typed);
-      setEditableBuiltText(typed.formattedResumeText);
-    } catch (err: any) {
-      setBuildError(err?.message || 'Unable to build resume.');
+      const formattedText = normalizeCondensedResumeText(typed.formattedResumeText);
+      setBuiltResult({ ...typed, formattedResumeText: formattedText });
+      setEditableBuiltText(formattedText);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to build resume.';
+      setBuildError(message);
     } finally {
       setIsBuilding(false);
     }
@@ -289,22 +340,57 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   };
 
   const handlePrintResume = () => {
+    document.body.classList.add('printing-resume-sheet');
+    const cleanup = () => {
+      document.body.classList.remove('printing-resume-sheet');
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
   };
 
-  const handleSaveDraft = async (sourceType: 'improved' | 'built', content: string, title: string, role: string) => {
+  const handleRecheckEditedScores = () => {
+    if (!improvement || !editableImprovedText.trim()) return;
+    const updated = computeDeterministicResumeDiagnostics(
+      editableImprovedText,
+      targetRole.trim()
+    );
+    setImprovement({
+      ...improvement,
+      clarityScore: updated.clarityScore,
+      atsReadinessScore: updated.atsReadinessScore,
+      impactScore: updated.impactScore,
+      diagnosticDetails: updated.details,
+    });
+  };
+
+  const handleSaveDraft = async (
+    sourceType: 'improved' | 'built',
+    content: string,
+    title: string,
+    role: string
+  ) => {
     if (!isSignedIn) {
       onPromptSignIn();
       return;
     }
-    await onSaveResumeDraft({
-      title: title || (sourceType === 'built' ? 'Built Resume' : 'Improved Resume'),
-      sourceType,
-      targetRole: role,
-      content,
-    });
-    setSavedNotice('Saved to your Resume Library.');
-    setTimeout(() => setSavedNotice(null), 3500);
+    try {
+      await onSaveResumeDraft({
+        title: title || (sourceType === 'built' ? 'Built Resume' : 'Improved Resume'),
+        sourceType,
+        targetRole: role,
+        content,
+      });
+      setSavedNotice('Saved to your Resume Library.');
+      setTimeout(() => setSavedNotice(null), 3500);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to save resume draft right now.';
+      if (sourceType === 'built') {
+        setBuildError(message);
+      } else {
+        setImproveError(message);
+      }
+    }
   };
 
   const addExperience = () => {
@@ -312,7 +398,14 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
       ...prev,
       experiences: [
         ...prev.experiences,
-        { id: `exp-${Date.now()}`, roleTitle: '', organization: '', location: '', dates: '', notes: '' },
+        {
+          id: `exp-${Date.now()}`,
+          roleTitle: '',
+          organization: '',
+          location: '',
+          dates: '',
+          notes: '',
+        },
       ],
     }));
   };
@@ -320,14 +413,19 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   const updateExperience = (id: string, field: string, value: string) => {
     setBuilderInput((prev) => ({
       ...prev,
-      experiences: prev.experiences.map((e) => (e.id === id ? { ...e, [field]: value } : e)),
+      experiences: prev.experiences.map((e) =>
+        e.id === id ? { ...e, [field]: value } : e
+      ),
     }));
   };
 
   const removeExperience = (id: string) => {
     setBuilderInput((prev) => ({
       ...prev,
-      experiences: prev.experiences.length > 1 ? prev.experiences.filter((e) => e.id !== id) : prev.experiences,
+      experiences:
+        prev.experiences.length > 1
+          ? prev.experiences.filter((e) => e.id !== id)
+          : prev.experiences,
     }));
   };
 
@@ -336,7 +434,13 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
       ...prev,
       education: [
         ...prev.education,
-        { id: `edu-${Date.now()}`, institution: '', credential: '', year: '', highlights: '' },
+        {
+          id: `edu-${Date.now()}`,
+          institution: '',
+          credential: '',
+          year: '',
+          highlights: '',
+        },
       ],
     }));
   };
@@ -344,805 +448,359 @@ export const ResumeStudioView: React.FC<ResumeStudioViewProps> = ({
   const updateEducation = (id: string, field: string, value: string) => {
     setBuilderInput((prev) => ({
       ...prev,
-      education: prev.education.map((e) => (e.id === id ? { ...e, [field]: value } : e)),
+      education: prev.education.map((e) =>
+        e.id === id ? { ...e, [field]: value } : e
+      ),
     }));
   };
 
   const removeEducation = (id: string) => {
     setBuilderInput((prev) => ({
       ...prev,
-      education: prev.education.length > 1 ? prev.education.filter((e) => e.id !== id) : prev.education,
+      education:
+        prev.education.length > 1
+          ? prev.education.filter((e) => e.id !== id)
+          : prev.education,
     }));
   };
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
-      {/* Studio Header & Mode Switcher */}
-      <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="space-y-1.5">
-          <p className="text-xs sm:text-sm font-semibold text-[#0052FF] tracking-tight">AI Resume Studio</p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B192C] tracking-tight">
-            Improve your resume or build one from scratch
-          </h2>
-          <p className="text-sm sm:text-base text-[#475569] max-w-2xl leading-relaxed">
-            Whether you want sharper wording for an existing resume or step-by-step help creating your first recruiter-ready resume, Agent Roger keeps every word truthful to your real experience.
-          </p>
+      {/* 1. Compact Asymmetric Resume Studio Masthead & Workflow Switcher */}
+      <header className="resume-print-hide space-y-5 pb-6 border-b border-[#D2CDC0]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-8 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#255A92]">
+              Resume Studio
+            </div>
+            <h1 className="font-editorial text-3xl sm:text-[38px] font-medium text-[#1A2736] tracking-tight leading-[1.12]">
+              Tell your professional story.{' '}
+              <em className="italic font-normal text-[#255A92]">With confidence.</em>
+            </h1>
+            <p className="text-sm sm:text-[15px] text-[#364454] leading-relaxed max-w-2xl">
+              Strengthen an existing resume or build a clean draft from plain-language notes—grounded strictly in your real background, roles, and skills.
+            </p>
+          </div>
+
+          {/* Subtle Editorial Studio Framing on lg+ */}
+          <div className="hidden lg:block lg:col-span-4">
+            <div className="ar-paper overflow-hidden">
+              <StudioMastheadPhoto />
+              <div className="px-4 py-2.5 bg-[#FAF8F4] border-t border-[#E5E2D9] flex items-center justify-between gap-2 text-[11px] font-semibold text-[#52606D]">
+                <span>Truthful Representation</span>
+                <span className="text-[#C4A97C]">·</span>
+                <span className="text-[#1A2736]">Zero Invented Claims</span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Interactive Mode Segmented Control */}
-        <div className="inline-flex p-1 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 self-start lg:self-auto shrink-0">
+        {/* Distinct Workflow Entry Cards */}
+        <div
+          role="tablist"
+          aria-label="Resume Studio workflow"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={studioMode === 'improve'}
             onClick={() => setStudioMode('improve')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              studioMode === 'improve' ? 'bg-white text-[#0B192C] shadow-2xs' : 'text-[#64748B] hover:text-[#0B192C]'
+            className={`text-left p-4 sm:p-5 rounded-2xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
+              studioMode === 'improve'
+                ? 'bg-[#1A2736] border-[#1A2736] text-white shadow-sm'
+                : 'bg-white border-[#E5E2D9] hover:border-[#255A92]/50 text-[#1A2736]'
             }`}
           >
-            <Wand2 className="w-4 h-4 text-[#0052FF]" />
-            <span>Improve Existing</span>
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                studioMode === 'improve'
+                  ? 'bg-white/10 border-[#C4A97C]/50 text-[#C4A97C]'
+                  : 'bg-[#FAF8F4] border-[#E5E2D9] text-[#255A92]'
+              }`}
+            >
+              <Wand2 className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-sm sm:text-base font-bold ${
+                    studioMode === 'improve' ? 'text-white' : 'text-[#1A2736]'
+                  }`}
+                >
+                  Improve Existing Resume
+                </span>
+                {studioMode === 'improve' && (
+                  <span className="text-[11px] font-semibold text-[#1A2736] bg-[#C4A97C] px-2 py-0.5 rounded whitespace-nowrap shrink-0">
+                    Active
+                  </span>
+                )}
+              </div>
+              <p
+                className={`text-xs mt-1 leading-relaxed ${
+                  studioMode === 'improve' ? 'text-[#DCE7F3]/85' : 'text-[#52606D]'
+                }`}
+              >
+                Upload a PDF or DOCX or paste your resume to clarify bullet points, surface missing role terms, and inspect a printable revision.
+              </p>
+            </div>
           </button>
+
           <button
             type="button"
+            role="tab"
+            aria-selected={studioMode === 'build'}
             onClick={() => setStudioMode('build')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              studioMode === 'build' ? 'bg-white text-[#0B192C] shadow-2xs' : 'text-[#64748B] hover:text-[#0B192C]'
+            className={`text-left p-4 sm:p-5 rounded-2xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
+              studioMode === 'build'
+                ? 'bg-[#1A2736] border-[#1A2736] text-white shadow-sm'
+                : 'bg-white border-[#E5E2D9] hover:border-[#255A92]/50 text-[#1A2736]'
             }`}
           >
-            <FileEdit className="w-4 h-4 text-[#0D9488]" />
-            <span>Build From Scratch</span>
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                studioMode === 'build'
+                  ? 'bg-white/10 border-[#C4A97C]/50 text-[#C4A97C]'
+                  : 'bg-[#FAF8F4] border-[#E5E2D9] text-[#255A92]'
+              }`}
+            >
+              <FileEdit className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-sm sm:text-base font-bold ${
+                    studioMode === 'build' ? 'text-white' : 'text-[#1A2736]'
+                  }`}
+                >
+                  Build From Scratch
+                </span>
+                {studioMode === 'build' && (
+                  <span className="text-[11px] font-semibold text-[#1A2736] bg-[#C4A97C] px-2 py-0.5 rounded whitespace-nowrap shrink-0">
+                    Active
+                  </span>
+                )}
+              </div>
+              <p
+                className={`text-xs mt-1 leading-relaxed ${
+                  studioMode === 'build' ? 'text-[#DCE7F3]/85' : 'text-[#52606D]'
+                }`}
+              >
+                Answer guided questions about jobs, internships, coursework, or projects to assemble a formatted, recruiter-ready draft.
+              </p>
+            </div>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Saved Resume Library (Signed-In Users) */}
       {isSignedIn && savedResumes.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#0052FF]" />
-              <span>Your Saved Resume Versions ({savedResumes.length})</span>
-            </h3>
+        <section className="resume-print-hide ar-paper p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-bold text-[#1A2736] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#255A92]" />
+              <span>Saved Resume Versions ({savedResumes.length})</span>
+            </h2>
+            <span className="text-[11px] text-[#52606D]">
+              Click any version to load it into the source editor
+            </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {savedResumes.slice(0, 6).map((draft) => (
               <div
                 key={draft.id}
-                className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]/50 flex items-start justify-between gap-2"
+                className="p-3.5 rounded-xl border border-[#E5E2D9] bg-[#FAF8F4] hover:border-[#D2CDC0] flex items-start justify-between gap-2 transition-colors"
               >
                 <button
                   type="button"
                   onClick={() => {
-                    setResumeText(draft.content);
+                    const normalized = normalizeCondensedResumeText(draft.content);
+                    setResumeText(normalized);
+                    setUploadedFilename(draft.title);
                     setStudioMode('improve');
-                    onSyncResumeToAccount(draft.content, draft.title);
+                    onSyncResumeToAccount(normalized, draft.title);
                   }}
                   className="text-left min-w-0 flex-1 cursor-pointer"
                 >
-                  <div className="text-xs font-bold text-[#0B192C] truncate">{draft.title}</div>
-                  <div className="text-[11px] text-[#475569] mt-0.5 capitalize">
-                    {draft.sourceType} {draft.targetRole ? `· ${draft.targetRole}` : ''}
+                  <div className="text-xs font-bold text-[#1A2736] break-words">
+                    {draft.title}
+                  </div>
+                  <div className="text-[11px] text-[#52606D] mt-0.5 capitalize">
+                    {draft.sourceType}
+                    {draft.targetRole ? ` · ${draft.targetRole}` : ''}
                   </div>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onDeleteResumeDraft(draft.id)}
-                  className="p-1 text-slate-400 hover:text-[#DC2626] rounded cursor-pointer shrink-0"
+                  onClick={async () => {
+                    try {
+                      await onDeleteResumeDraft(draft.id);
+                    } catch (err: unknown) {
+                      const message =
+                        err instanceof Error
+                          ? err.message
+                          : 'Unable to delete saved resume draft.';
+                      if (studioMode === 'build') {
+                        setBuildError(message);
+                      } else {
+                        setImproveError(message);
+                      }
+                    }
+                  }}
+                  className="p-1 text-[#52606D] hover:text-[#B43C3C] rounded cursor-pointer shrink-0"
                   title="Delete saved resume"
+                  aria-label={`Delete ${draft.title}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {savedNotice && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-[#059669] font-semibold flex items-center gap-2">
+        <div
+          role="status"
+          className="resume-print-hide p-3.5 rounded-xl bg-[#E5EFE8] border border-[#C5DDD0] text-xs sm:text-sm text-[#235342] font-semibold flex items-center gap-2"
+        >
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{savedNotice}</span>
         </div>
       )}
 
-      {/* ============================================================
-          MODE 1: AI RESUME IMPROVER
-         ============================================================ */}
-      {studioMode === 'improve' && (
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 bg-[#F8FAFC]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-[#0B192C]">1. Current Resume &amp; Optimization Focus</h3>
-                <p className="text-xs text-[#475569] mt-0.5">
-                  Agent Roger strengthens phrasing and ATS alignment without fabricating credentials or numbers.
-                </p>
-              </div>
-              <div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.docx,.txt,.md,.text"
-                  onChange={(e) => {
-                    if (e.target.files?.[0]) handleUploadForImprover(e.target.files[0]);
-                  }}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  disabled={isParsingDoc}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                >
-                  {isParsingDoc ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0052FF]" /> : <Upload className="w-3.5 h-3.5 text-[#0052FF]" />}
-                  <span>{isParsingDoc ? 'Extracting...' : 'Upload PDF / DOCX'}</span>
-                </button>
-              </div>
-            </div>
+      {/* Active Studio Workflow */}
+      {studioMode === 'improve' ? (
+        <ResumeImproverWorkspace
+          resumeText={resumeText}
+          setResumeText={setResumeText}
+          targetRole={targetRole}
+          setTargetRole={setTargetRole}
+          focusMode={focusMode}
+          setFocusMode={setFocusMode}
+          interestedFields={interestedFields}
+          discovery={discovery}
+          uploadedFilename={uploadedFilename}
+          isParsingDoc={isParsingDoc}
+          onUploadFile={handleUploadForImprover}
+          isImproving={isImproving}
+          improveError={improveError}
+          onRunImprove={handleRunImprove}
+          improvement={improvement}
+          editableImprovedText={editableImprovedText}
+          setEditableImprovedText={setEditableImprovedText}
+          onRecheckEditedScores={handleRecheckEditedScores}
+          isSignedIn={isSignedIn}
+          copied={copiedId === 'improved'}
+          onCopy={() => handleCopy(editableImprovedText, 'improved')}
+          onDownloadTxt={() =>
+            handleDownloadTxt(
+              editableImprovedText,
+              `improved-resume-${targetRole || 'draft'}`
+            )
+          }
+          onPrint={handlePrintResume}
+          onSaveDraft={() =>
+            handleSaveDraft(
+              'improved',
+              editableImprovedText,
+              targetRole ? `Improved — ${targetRole}` : 'Improved Resume',
+              targetRole
+            )
+          }
+          onUseAsActive={() => {
+            setResumeText(editableImprovedText);
+            onSyncResumeToAccount(
+              editableImprovedText,
+              targetRole ? `Improved - ${targetRole}` : 'Improved Resume'
+            );
+            setSavedNotice('Active resume updated across your workspace.');
+            setTimeout(() => setSavedNotice(null), 3000);
+          }}
+          onApplyAndDiscover={() => onApplyAndDiscover(editableImprovedText)}
+        />
+      ) : (
+        <ResumeBuilderWorkspace
+          builderInput={builderInput}
+          setBuilderInput={setBuilderInput}
+          onLoadStarterExample={() => {
+            setBuildError(null);
+            setBuilderInput(STARTER_BUILDER_EXAMPLE);
+          }}
+          onClearBuilderForm={() => {
+            setBuildError(null);
+            setBuilderInput(createEmptyBuilder(careerStage, targetRole || ''));
+          }}
+          onAddExperience={addExperience}
+          onUpdateExperience={updateExperience}
+          onRemoveExperience={removeExperience}
+          onAddEducation={addEducation}
+          onUpdateEducation={updateEducation}
+          onRemoveEducation={removeEducation}
+          isBuilding={isBuilding}
+          buildError={buildError}
+          onRunBuild={handleRunBuild}
+          builtResult={builtResult}
+          editableBuiltText={editableBuiltText}
+          setEditableBuiltText={setEditableBuiltText}
+          isSignedIn={isSignedIn}
+          copied={copiedId === 'built'}
+          onCopy={() => handleCopy(editableBuiltText, 'built')}
+          onDownloadTxt={() =>
+            handleDownloadTxt(
+              editableBuiltText,
+              `resume-${builderInput.fullName || 'agent-roger'}`
+            )
+          }
+          onPrint={handlePrintResume}
+          onSaveDraft={() =>
+            handleSaveDraft(
+              'built',
+              editableBuiltText,
+              builderInput.fullName
+                ? `${builderInput.fullName} — Built Resume`
+                : 'Built Resume',
+              builderInput.targetFieldOrRole
+            )
+          }
+          onUseAsActive={() => {
+            setResumeText(editableBuiltText);
+            onSyncResumeToAccount(editableBuiltText, 'Built Resume');
+            setSavedNotice('Set as your active resume across Agent Roger.');
+            setTimeout(() => setSavedNotice(null), 3000);
+          }}
+          onApplyAndDiscover={() => onApplyAndDiscover(editableBuiltText)}
+        />
+      )}
 
-            <div className="p-5 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#0B192C] mb-1.5">
-                    Target Role or Career Direction (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    placeholder="e.g. Senior Product Analyst, Engineering Manager..."
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-[#0B192C] placeholder:text-slate-400 focus:outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/10"
-                  />
-                  {discovery && discovery.topMatchedJobs.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {discovery.topMatchedJobs.slice(0, 4).map((j) => (
-                        <button
-                          key={j.rank}
-                          type="button"
-                          onClick={() => setTargetRole(j.jobTitle)}
-                          className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-[#F8FAFC] hover:bg-blue-50 text-[#0B192C] hover:text-[#0052FF] border border-slate-200 cursor-pointer"
-                        >
-                          {j.jobTitle}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#0B192C] mb-1.5">Primary Upgrade Style</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: 'impact' as const, label: 'Impact & Metrics' },
-                      { id: 'ats' as const, label: 'ATS & Keywords' },
-                      { id: 'pivot' as const, label: 'Career Pivot Framing' },
-                      { id: 'executive' as const, label: 'Executive Polish' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setFocusMode(opt.id)}
-                        className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                          focusMode === opt.id
-                            ? 'bg-[#0052FF] text-white border-[#0052FF]'
-                            : 'bg-white text-[#0B192C] border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 focus-within:border-[#0052FF] focus-within:ring-2 focus-within:ring-[#0052FF]/10 overflow-hidden bg-white">
-                <textarea
-                  value={resumeText}
-                  onChange={(e) => setResumeText(e.target.value)}
-                  placeholder="Paste your current resume text here, or upload a PDF/DOCX above..."
-                  className="w-full min-h-[220px] p-4 text-sm text-[#0B192C] placeholder:text-slate-400 font-sans leading-relaxed focus:outline-none resize-y custom-scrollbar"
-                />
-              </div>
-
-              {improveError && (
-                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-[#DC2626] flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{improveError}</span>
-                </div>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={isImproving || resumeText.trim().length < 30}
-                  onClick={handleRunImprove}
-                  className={`inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-colors ${
-                    isImproving || resumeText.trim().length < 30
-                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                      : 'bg-[#0052FF] hover:bg-[#0041CC] text-white cursor-pointer'
-                  }`}
-                >
-                  {isImproving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  <span>{isImproving ? 'Auditing & Rewriting Resume...' : 'Improve My Resume'}</span>
-                </button>
-              </div>
+      {/* Resume Integrity & Privacy Notice */}
+      <aside className="resume-print-hide rounded-2xl border border-[#E5E2D9] bg-[#FAF8F4] p-5 sm:p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-[#255A92] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="text-xs sm:text-sm font-bold text-[#1A2736]">
+                Truthful Representation Standard
+              </h3>
+              <p className="text-xs text-[#364454] leading-relaxed">
+                Your experience stays yours. Improve how you present it without inventing qualifications or achievements. Whenever metrics would clarify impact, bracketed placeholders prompt you to add your own verified figures.
+              </p>
             </div>
           </div>
 
-          {/* Improvement Results */}
-          {improvement && (
-            <div className="space-y-6 animate-fade-in">
-              {/* Diagnostic Rubric Strip */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-                <div>
-                  <h3 className="text-base font-bold text-[#0B192C]">Resume Diagnostic &amp; Recommendations</h3>
-                  <p className="text-sm text-[#334155] mt-1 leading-relaxed">{improvement.overallDiagnosis}</p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
-                  {[
-                    { label: 'Current Clarity', score: improvement.clarityScore },
-                    { label: 'ATS Readiness', score: improvement.atsReadinessScore },
-                    { label: 'Impact Framing', score: improvement.impactScore },
-                  ].map((m) => (
-                    <div key={m.label} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs font-bold text-[#0B192C]">
-                        <span>{m.label}</span>
-                        <span className="font-mono tabular-nums">{m.score}/100</span>
-                      </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            m.score >= 80 ? 'bg-[#059669]' : m.score >= 65 ? 'bg-[#0052FF]' : 'bg-[#D97706]'
-                          }`}
-                          style={{ width: `${m.score}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Before vs After Bullet Upgrades */}
-              {improvement.keyUpgrades.length > 0 && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-                  <h3 className="text-base font-bold text-[#0B192C]">Before &amp; After Bullet Upgrades</h3>
-                  <div className="divide-y divide-slate-100">
-                    {improvement.keyUpgrades.map((u, idx) => (
-                      <div key={idx} className="py-4 first:pt-0 last:pb-0 space-y-2.5">
-                        <div className="text-xs font-bold text-[#0052FF]">{u.section}</div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
-                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                            <div className="text-[11px] font-bold text-[#475569] mb-1">Before</div>
-                            <p className="text-[#475569] leading-relaxed">{u.before}</p>
-                          </div>
-                          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200">
-                            <div className="text-[11px] font-bold text-[#059669] mb-1">After (Upgraded)</div>
-                            <p className="text-[#0B192C] font-medium leading-relaxed">{u.after}</p>
-                          </div>
-                        </div>
-                        <p className="text-xs text-[#475569]">
-                          <strong className="text-[#0B192C]">Why it works:</strong> {u.reason}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Keywords + Formatting Tips */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2.5">
-                  <h4 className="text-sm font-bold text-[#0B192C]">Truthful Keywords to Consider Highlighting</h4>
-                  <p className="text-xs text-[#475569]">Only keep keywords that honestly reflect your background:</p>
-                  <p className="text-xs sm:text-sm text-[#0B192C] font-medium leading-relaxed">
-                    {improvement.recommendedKeywords.join(' · ')}
-                  </p>
-                </div>
-
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2.5">
-                  <h4 className="text-sm font-bold text-[#0B192C]">Recruiter Formatting Checklist</h4>
-                  <ul className="space-y-1.5 text-xs sm:text-sm text-[#334155]">
-                    {improvement.formattingRecommendations.map((tip, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                        <span>{tip}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Editable Upgraded Resume Canvas */}
-              <div id="report-results-view" className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-200 bg-[#F8FAFC]/70 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-bold text-[#0B192C]">Your Upgraded Resume (Editable)</h3>
-                    <p className="text-xs text-[#475569]">Review any bracketed placeholders like [X%] and replace them with your real numbers.</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(editableImprovedText, 'improved')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                    >
-                      {copiedId === 'improved' ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedId === 'improved' ? 'Copied' : 'Copy'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadTxt(editableImprovedText, `improved-resume-${targetRole || 'draft'}`)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download .txt</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handlePrintResume}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Print / PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleSaveDraft(
-                          'improved',
-                          editableImprovedText,
-                          targetRole ? `Improved — ${targetRole}` : 'Improved Resume',
-                          targetRole
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0B192C] hover:bg-[#1B3A57] text-white cursor-pointer"
-                    >
-                      <Bookmark className="w-3.5 h-3.5" />
-                      <span>{isSignedIn ? 'Save Draft' : 'Sign In to Save'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  <textarea
-                    value={editableImprovedText}
-                    onChange={(e) => setEditableImprovedText(e.target.value)}
-                    className="w-full min-h-[420px] p-4 rounded-xl border border-slate-200 text-sm text-[#0B192C] font-sans leading-relaxed focus:outline-none focus:border-[#0052FF] custom-scrollbar"
-                  />
-
-                  <div className="flex flex-wrap items-center justify-end gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResumeText(editableImprovedText);
-                        onSyncResumeToAccount(editableImprovedText, targetRole ? `Improved - ${targetRole}` : 'Improved Resume');
-                        setSavedNotice('Active resume updated across your workspace!');
-                        setTimeout(() => setSavedNotice(null), 3000);
-                      }}
-                      className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#0B192C] bg-[#F8FAFC] hover:bg-slate-200 border border-slate-200 cursor-pointer"
-                    >
-                      Use as Active Resume
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onApplyAndDiscover(editableImprovedText)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0052FF] hover:bg-[#0041CC] cursor-pointer"
-                    >
-                      <Compass className="w-4 h-4" />
-                      <span>Apply &amp; Find My Top 10 Jobs</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ============================================================
-          MODE 2: GUIDED RESUME BUILDER (FROM SCRATCH)
-         ============================================================ */}
-      {studioMode === 'build' && (
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 bg-[#F8FAFC]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-[#0B192C]">
-                  Guided Resume Builder — No Resume Formatting Experience Needed
-                </h3>
-                <p className="text-xs text-[#475569] mt-0.5">
-                  Write plain, casual notes about what you&apos;ve done—jobs, internships, school projects, or volunteer work—and Agent Roger turns them into a polished resume.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBuilderInput(STARTER_BUILDER_EXAMPLE)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0052FF] border border-blue-200 cursor-pointer whitespace-nowrap self-start sm:self-auto"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Load Example Starter Notes</span>
-              </button>
-            </div>
-
-            <div className="p-5 sm:p-6 space-y-6">
-              {/* Contact & Goal */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-[#0B192C]">1. Contact Details &amp; Career Direction</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  <input
-                    type="text"
-                    value={builderInput.fullName}
-                    onChange={(e) => setBuilderInput({ ...builderInput, fullName: e.target.value })}
-                    placeholder="Full Name (e.g. Jordan Taylor)"
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                  />
-                  <input
-                    type="email"
-                    value={builderInput.email}
-                    onChange={(e) => setBuilderInput({ ...builderInput, email: e.target.value })}
-                    placeholder="Email Address"
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                  />
-                  <input
-                    type="text"
-                    value={builderInput.phone}
-                    onChange={(e) => setBuilderInput({ ...builderInput, phone: e.target.value })}
-                    placeholder="Phone Number (Optional)"
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                  />
-                  <input
-                    type="text"
-                    value={builderInput.location}
-                    onChange={(e) => setBuilderInput({ ...builderInput, location: e.target.value })}
-                    placeholder="City, State or Remote"
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                  />
-                  <input
-                    type="text"
-                    value={builderInput.linkedinOrPortfolio}
-                    onChange={(e) => setBuilderInput({ ...builderInput, linkedinOrPortfolio: e.target.value })}
-                    placeholder="LinkedIn or Portfolio URL (Optional)"
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                  />
-                  <select
-                    value={builderInput.careerStage}
-                    onChange={(e) => setBuilderInput({ ...builderInput, careerStage: e.target.value as CareerStage })}
-                    aria-label="Career Stage"
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] bg-white focus:outline-none focus:border-[#0052FF]"
-                  >
-                    {(Object.keys(CAREER_STAGE_LABELS) as CareerStage[]).map((k) => (
-                      <option key={k} value={k}>
-                        {CAREER_STAGE_LABELS[k].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <input
-                  type="text"
-                  value={builderInput.targetFieldOrRole}
-                  onChange={(e) => setBuilderInput({ ...builderInput, targetFieldOrRole: e.target.value })}
-                  placeholder="Fields or roles you're interested in (or write 'Not sure yet — open to strong matches')"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                />
-              </div>
-
-              {/* Plain-English Background Summary */}
-              <div className="space-y-2 pt-4 border-t border-slate-100">
-                <h4 className="text-sm font-bold text-[#0B192C]">2. Tell Agent Roger About Yourself (In Plain English)</h4>
-                <p className="text-xs text-[#475569]">
-                  What are you good at? What kind of work do you enjoy? Don&apos;t worry about sounding formal—Agent Roger will craft a professional summary for you.
-                </p>
-                <textarea
-                  value={builderInput.backgroundSummary}
-                  onChange={(e) => setBuilderInput({ ...builderInput, backgroundSummary: e.target.value })}
-                  rows={3}
-                  placeholder="Example: I'm a recent graduate / career changer with strong analytical and customer communication skills. I've coordinated schedules, solved client problems, and built spreadsheets to track inventory..."
-                  className="w-full p-3.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] placeholder:text-slate-400 focus:outline-none focus:border-[#0052FF] custom-scrollbar"
-                />
-              </div>
-
-              {/* Experiences / Projects / Volunteer */}
-              <div className="space-y-3 pt-4 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="text-sm font-bold text-[#0B192C]">
-                      3. Work Experience, Projects, Internships, or Volunteer Work
-                    </h4>
-                    <p className="text-xs text-[#475569]">
-                      Include any jobs, school capstones, freelance work, or leadership roles.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addExperience}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#0052FF] bg-blue-50 hover:bg-blue-100 cursor-pointer whitespace-nowrap"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Entry</span>
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  {builderInput.experiences.map((exp, idx) => (
-                    <div key={exp.id} className="p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]/40 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#475569]">Entry #{idx + 1}</span>
-                        {builderInput.experiences.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeExperience(exp.id)}
-                            className="text-xs font-semibold text-[#DC2626] hover:underline cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                        <input
-                          type="text"
-                          value={exp.roleTitle}
-                          onChange={(e) => updateExperience(exp.id, 'roleTitle', e.target.value)}
-                          placeholder="Role / Project Title"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                        <input
-                          type="text"
-                          value={exp.organization}
-                          onChange={(e) => updateExperience(exp.id, 'organization', e.target.value)}
-                          placeholder="Company, School, or Org"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                        <input
-                          type="text"
-                          value={exp.location}
-                          onChange={(e) => updateExperience(exp.id, 'location', e.target.value)}
-                          placeholder="Location / Remote"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                        <input
-                          type="text"
-                          value={exp.dates}
-                          onChange={(e) => updateExperience(exp.id, 'dates', e.target.value)}
-                          placeholder="Dates (e.g. 2022 – Present)"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                      </div>
-                      <textarea
-                        value={exp.notes}
-                        onChange={(e) => updateExperience(exp.id, 'notes', e.target.value)}
-                        rows={3}
-                        placeholder="Describe what you did, helped build, improved, or led—casual notes are completely fine!"
-                        className="w-full p-3 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:outline-none focus:border-[#0052FF]"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Education & Skills */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-[#0B192C]">4. Education &amp; Training</h4>
-                    <button
-                      type="button"
-                      onClick={addEducation}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0052FF] hover:underline cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add School</span>
-                    </button>
-                  </div>
-                  {builderInput.education.map((edu) => (
-                    <div key={edu.id} className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]/40 space-y-2.5">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={edu.institution}
-                          onChange={(e) => updateEducation(edu.id, 'institution', e.target.value)}
-                          placeholder="School / Bootcamp / Program"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                        <input
-                          type="text"
-                          value={edu.credential}
-                          onChange={(e) => updateEducation(edu.id, 'credential', e.target.value)}
-                          placeholder="Degree, Major, or Certificate"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <input
-                          type="text"
-                          value={edu.year}
-                          onChange={(e) => updateEducation(edu.id, 'year', e.target.value)}
-                          placeholder="Year (e.g. 2024)"
-                          className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                        <input
-                          type="text"
-                          value={edu.highlights}
-                          onChange={(e) => updateEducation(edu.id, 'highlights', e.target.value)}
-                          placeholder="Honors or relevant coursework"
-                          className="sm:col-span-2 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                        />
-                      </div>
-                      {builderInput.education.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeEducation(edu.id)}
-                          className="text-xs font-semibold text-[#DC2626] hover:underline cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="space-y-3">
-                  <h4 className="text-sm font-bold text-[#0B192C]">5. Skills, Tools &amp; Certifications</h4>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#475569] mb-1">
-                      Skills, Software, Languages, or Strengths (comma-separated)
-                    </label>
-                    <textarea
-                      value={builderInput.skillsRaw}
-                      onChange={(e) => setBuilderInput({ ...builderInput, skillsRaw: e.target.value })}
-                      rows={3}
-                      placeholder="e.g. Excel, SQL, Python, Project Coordination, Customer Communication, Spanish, Figma..."
-                      className="w-full p-3 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#475569] mb-1">
-                      Certifications, Licenses, or Awards (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={builderInput.certificationsOrAwards}
-                      onChange={(e) => setBuilderInput({ ...builderInput, certificationsOrAwards: e.target.value })}
-                      placeholder="e.g. AWS Cloud Practitioner, Google Analytics, CPR, Dean's List"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {buildError && (
-                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-[#DC2626] flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{buildError}</span>
-                </div>
-              )}
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  disabled={isBuilding}
-                  onClick={handleRunBuild}
-                  className={`inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-colors ${
-                    isBuilding
-                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                      : 'bg-[#0052FF] hover:bg-[#0041CC] text-white cursor-pointer'
-                  }`}
-                >
-                  {isBuilding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  <span>{isBuilding ? 'Crafting Your Recruiter-Ready Resume...' : 'Build My Professional Resume'}</span>
-                </button>
-              </div>
+          <div className="flex items-start gap-3">
+            <Lock className="w-5 h-5 text-[#255A92] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="text-xs sm:text-sm font-bold text-[#1A2736]">
+                Draft Handling &amp; Anonymized Input
+              </h3>
+              <p className="text-xs text-[#364454] leading-relaxed">
+                Your drafts stay in your active session unless you sign in to save versions to your account library. You can also use anonymized contact headers (such as Candidate A, [Email], or [Phone]) without affecting your diagnostic evaluation.
+              </p>
             </div>
           </div>
-
-          {/* Generated Built Resume Output */}
-          {builtResult && (
-            <div id="report-results-view" className="bg-white border border-slate-200 rounded-2xl overflow-hidden animate-fade-in">
-              <div className="px-5 py-4 border-b border-slate-200 bg-[#F8FAFC]/70 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-[#059669]">Recruiter-Ready Draft Generated</div>
-                  <h3 className="text-base font-bold text-[#0B192C]">{builtResult.headline}</h3>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(editableBuiltText, 'built')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                  >
-                    {copiedId === 'built' ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedId === 'built' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadTxt(editableBuiltText, `resume-${builderInput.fullName || 'agent-roger'}`)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download .txt</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handlePrintResume}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print / PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSaveDraft(
-                        'built',
-                        editableBuiltText,
-                        builderInput.fullName ? `${builderInput.fullName} — Built Resume` : 'Built Resume',
-                        builderInput.targetFieldOrRole
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0B192C] hover:bg-[#1B3A57] text-white cursor-pointer"
-                  >
-                    <Bookmark className="w-3.5 h-3.5" />
-                    <span>{isSignedIn ? 'Save Draft' : 'Sign In to Save'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-6 space-y-5">
-                {/* Coaching notes */}
-                {(builtResult.builderNotes.length > 0 || builtResult.nextStepTips.length > 0) && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#F8FAFC] p-4 rounded-xl text-xs">
-                    <div className="space-y-1.5">
-                      <div className="font-bold text-[#0B192C]">How Agent Roger Structured Your Background</div>
-                      <ul className="space-y-1 text-[#334155]">
-                        {builtResult.builderNotes.map((n, i) => (
-                          <li key={i}>• {n}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="font-bold text-[#0B192C]">Quick Ways to Make It Even Stronger</div>
-                      <ul className="space-y-1 text-[#334155]">
-                        {builtResult.nextStepTips.map((t, i) => (
-                          <li key={i}>• {t}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                )}
-
-                <textarea
-                  value={editableBuiltText}
-                  onChange={(e) => setEditableBuiltText(e.target.value)}
-                  className="w-full min-h-[420px] p-4 rounded-xl border border-slate-200 text-sm text-[#0B192C] font-sans leading-relaxed focus:outline-none focus:border-[#0052FF] custom-scrollbar"
-                />
-
-                <div className="flex flex-wrap items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setResumeText(editableBuiltText);
-                      onSyncResumeToAccount(editableBuiltText, 'Built Resume');
-                      setSavedNotice('Set as your active resume across Agent Roger!');
-                      setTimeout(() => setSavedNotice(null), 3000);
-                    }}
-                    className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#0B192C] bg-[#F8FAFC] hover:bg-slate-200 border border-slate-200 cursor-pointer"
-                  >
-                    Set as Active Resume
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onApplyAndDiscover(editableBuiltText)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0052FF] hover:bg-[#0041CC] cursor-pointer"
-                  >
-                    <Compass className="w-4 h-4" />
-                    <span>Discover My Top 10 Matching Jobs</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
-      )}
+      </aside>
     </div>
   );
 };

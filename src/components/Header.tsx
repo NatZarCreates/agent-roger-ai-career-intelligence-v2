@@ -1,6 +1,7 @@
 import React from 'react';
-import { ShieldCheck, RefreshCw, SlidersHorizontal, BookOpen } from 'lucide-react';
+import { RefreshCw, SlidersHorizontal, BookOpen } from 'lucide-react';
 import { SAMPLE_PRESETS, SamplePreset } from '../data/sampleData';
+import { BrandMark } from './ui/EditorialUI';
 
 interface HeaderProps {
   onSelectPreset: (preset: SamplePreset) => void;
@@ -18,30 +19,26 @@ export const Header: React.FC<HeaderProps> = ({
   hasReport,
 }) => {
   return (
-    <header className="border-b border-slate-200/90 bg-white sticky top-0 z-40 shadow-xs">
+    <header className="border-b border-[#E5E2D9] bg-white sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         {/* Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#155EEF] flex items-center justify-center shadow-xs text-white">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-[#102A43] flex items-center gap-2">
-                Agent Roger <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-[#155EEF] border border-blue-200 font-mono font-bold">v2.0</span>
-              </h1>
-              <span className="hidden sm:inline-block text-xs text-[#475569] font-normal">| AI Career Intelligence</span>
+              <BrandMark size="md" />
+              <span className="ar-badge bg-[#EAF1F8] text-[#1D4672] border-[#C5D7EA] font-mono">v2.0</span>
+              <span className="hidden sm:inline-block text-xs text-[#52606D] font-normal">| AI Career Intelligence</span>
             </div>
-            <p className="text-xs text-[#475569]">Evidence-based qualification evaluation & explainable weighted fit</p>
+            <p className="text-xs text-[#52606D] mt-0.5">Evidence-based qualification evaluation &amp; explainable weighted fit</p>
           </div>
         </div>
 
         {/* Controls */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Preset Selector Dropdown */}
-          <div className="flex items-center gap-1.5 bg-[#F3F6FB] border border-slate-200 rounded-lg p-1">
-            <span className="text-xs text-[#475569] px-2 flex items-center gap-1 font-bold">
-              <BookOpen className="w-3.5 h-3.5 text-[#0891B2]" />
+          <div className="flex items-center gap-1.5 bg-[#FAF8F4] border border-[#E5E2D9] rounded-lg p-1">
+            <span className="text-xs text-[#52606D] px-2 flex items-center gap-1 font-bold">
+              <BookOpen className="w-3.5 h-3.5 text-[#255A92]" />
               <span>Presets:</span>
             </span>
             {SAMPLE_PRESETS.map((preset) => {
@@ -50,10 +47,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   key={preset.id}
                   onClick={() => onSelectPreset(preset)}
-                  className={`text-xs px-2.5 py-1.5 rounded-md font-bold transition-all ${
+                  className={`text-xs px-2.5 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-[#155EEF] text-white shadow-xs'
-                      : 'text-[#475569] hover:text-[#102A43] hover:bg-slate-100'
+                      ? 'bg-[#255A92] text-white'
+                      : 'text-[#52606D] hover:text-[#1A2736] hover:bg-[#ECE9E1]'
                   }`}
                   title={`${preset.name} (${preset.expectedScore})`}
                 >
@@ -68,9 +65,9 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Preferences Button */}
           <button
             onClick={onOpenPreferences}
-            className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#102A43] shadow-2xs transition-colors"
+            className="ar-btn-secondary px-3 py-1.5 text-xs"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#475569]" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#52606D]" />
             <span>Preferences</span>
           </button>
 
@@ -78,9 +75,9 @@ export const Header: React.FC<HeaderProps> = ({
           {hasReport && (
             <button
               onClick={onReset}
-              className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#475569] hover:text-[#102A43] shadow-2xs transition-colors"
+              className="ar-btn-secondary px-3 py-1.5 text-xs text-[#52606D] hover:text-[#1A2736]"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[#475569]" />
+              <RefreshCw className="w-3.5 h-3.5 text-[#52606D]" />
               <span>New Analysis</span>
             </button>
           )}

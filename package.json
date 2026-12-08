@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test": "tsx test-anonymizer-suite.ts && tsx test-resilience-suite.ts",
     "test:regression": "tsx test-regression-suite.ts",
-    "test:all": "tsx test-anonymizer-suite.ts && tsx test-resilience-suite.ts && tsx test-regression-suite.ts"
+    "test:jobs": "tsx test-job-search-suite.ts",
+    "test:all": "tsx test-anonymizer-suite.ts && tsx test-resilience-suite.ts && tsx test-job-search-suite.ts && tsx test-regression-suite.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

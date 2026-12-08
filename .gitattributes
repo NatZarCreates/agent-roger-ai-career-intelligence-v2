@@ -1,0 +1,14 @@
+# Exclude local backups, internal workspace artifacts, and sensitive templates/logs from Git release archives
+backup_v*/ export-ignore
+backup_v1/ export-ignore
+backup_v2/ export-ignore
+backup_v3/ export-ignore
+.aistudio/ export-ignore
+.env* export-ignore
+!.env.example
+*.log export-ignore
+*.pem export-ignore
+*.key export-ignore
+*service-account*.json export-ignore
+*firebase-adminsdk*.json export-ignore
+.DS_Store export-ignore

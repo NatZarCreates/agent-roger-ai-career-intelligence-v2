@@ -20,9 +20,11 @@ import {
   Check,
   Cloud,
   Trash2,
+  ArrowLeft,
 } from 'lucide-react';
 import { NavView } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
+import { BrandMark } from './components/ui/EditorialUI';
 import { DashboardOverview } from './components/DashboardOverview';
 import { CareerDiscoveryView } from './components/CareerDiscoveryView';
 import { JobSearchView } from './components/JobSearchView';
@@ -189,14 +191,18 @@ export default function App() {
     }
 
     if (user && profile) {
-      await updateCareerProfile({
-        interestedFields: data.interestedFields,
-        openToExploring: data.openToExploring,
-        careerStage: data.careerStage,
-        targetRoleFocus: data.targetRoleFocus,
-        preferences: data.preferences,
-        onboardingCompleted: true,
-      });
+      try {
+        await updateCareerProfile({
+          interestedFields: data.interestedFields,
+          openToExploring: data.openToExploring,
+          careerStage: data.careerStage,
+          targetRoleFocus: data.targetRoleFocus,
+          preferences: data.preferences,
+          onboardingCompleted: true,
+        });
+      } catch (err: any) {
+        setError(err?.message || 'Failed to save career profile to your account.');
+      }
     }
 
     setIsFirstTimeOnboarding(false);
@@ -206,7 +212,11 @@ export default function App() {
   const handleSavePreferencesModal = async (newPrefs: CareerPreferences) => {
     setPreferences(newPrefs);
     if (user && profile) {
-      await updateCareerProfile({ preferences: newPrefs });
+      try {
+        await updateCareerProfile({ preferences: newPrefs });
+      } catch (err: any) {
+        setError(err?.message || 'Failed to save preferences to your account.');
+      }
     }
   };
 
@@ -259,16 +269,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAuditSpecificRole = (roleTitle: string) => {
-    setJobTitle(roleTitle);
-    setCompanyName('');
-    setJobDescriptionText('');
-    setManualJobSalaryRange('');
-    setActivePresetId(undefined);
-    setCurrentView('analyze');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleAuditLiveOpening = (opening: LiveJobOpening) => {
     setJobTitle(opening.title);
     setCompanyName(opening.company);
@@ -289,7 +289,7 @@ export default function App() {
       opening.summary,
       opening.whyItFits ? `\nFit Highlights:\n${opening.whyItFits}` : '',
       '',
-      '(Tip: For the most comprehensive 5-dimension audit, you can paste the full job description text from the employer page above.)',
+      '(Tip: For the most accurate match check, you can paste the full job description text from the employer page above.)',
     ]
       .filter(Boolean)
       .join('\n');
@@ -303,7 +303,9 @@ export default function App() {
   const handleApplyResumeAndDiscover = (finalText: string) => {
     setResumeText(finalText);
     if (user && profile) {
-      syncActiveResume(finalText, 'Resume Studio Draft');
+      syncActiveResume(finalText, 'Resume Studio Draft').catch((err) =>
+        console.error('Active resume sync failed:', err)
+      );
     }
     setCurrentView('discover');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -341,18 +343,18 @@ export default function App() {
     setIsLoading(true);
     setError(null);
     setIsAuditSaved(false);
-    setLoadingStep('Extracting candidate qualifications & evidence...');
+    setLoadingStep('Reading your skills and work history...');
 
     const stepTimer1 = setTimeout(() => {
-      setLoadingStep('Auditing mandatory requirements (PASS/CONDITIONAL/BLOCKED)...');
+      setLoadingStep('Checking each job requirement against your resume...');
     }, 2000);
 
     const stepTimer2 = setTimeout(() => {
-      setLoadingStep('Formulating Recruiter & Hiring Manager dual perspectives...');
+      setLoadingStep('Reviewing how employers will view your application...');
     }, 5000);
 
     const stepTimer3 = setTimeout(() => {
-      setLoadingStep('Computing explainable weighted fit score...');
+      setLoadingStep('Calculating your match score and next steps...');
     }, 8000);
 
     try {
@@ -385,7 +387,9 @@ export default function App() {
       setCurrentView('reports');
 
       if (user && profile) {
-        syncActiveResume(resumeText, 'Target Audit Resume');
+        syncActiveResume(resumeText, 'Target Audit Resume').catch((err) =>
+          console.error('Active resume sync failed:', err)
+        );
       }
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -411,6 +415,8 @@ export default function App() {
     try {
       const id = await saveJobAuditToAccount(report);
       if (id) setIsAuditSaved(true);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to save job match report.');
     } finally {
       setIsSavingAudit(false);
     }
@@ -426,8 +432,8 @@ export default function App() {
   const totalSavedCount = savedDiscoveries.length + savedResumes.length + savedAudits.length;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0B192C] flex flex-col font-sans selection:bg-[#0052FF]/15 selection:text-[#0B192C]">
-      {/* Sleek 3-Zone WayUp-Style Consumer Top Navigation */}
+    <div className="min-h-screen bg-[#F4F2ED] text-[#1A2736] flex flex-col font-sans selection:bg-[#255A92]/15 selection:text-[#1A2736]">
+      {/* Top Navigation */}
       <TopNavbar
         currentView={currentView}
         onNavigate={(view) => setCurrentView(view)}
@@ -454,15 +460,15 @@ export default function App() {
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Auth Notice */}
         {authError && (
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 text-sm text-[#92400E] flex items-center justify-between gap-3">
+          <div className="rounded-xl bg-[#FBF5EB] border border-[#E9D6B6] px-5 py-3.5 text-sm text-[#A66B20] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0" />
+              <AlertCircle className="w-4 h-4 text-[#A66B20] shrink-0" />
               <span>{authError}</span>
             </div>
             <button
               type="button"
               onClick={clearAuthError}
-              className="text-xs font-semibold text-[#92400E] hover:text-[#0B192C] cursor-pointer"
+              className="text-xs font-semibold text-[#A66B20] hover:text-[#1A2736] cursor-pointer"
             >
               Dismiss
             </button>
@@ -471,12 +477,12 @@ export default function App() {
 
         {/* Evaluation Error Banner */}
         {error && (
-          <div className="rounded-2xl bg-red-50 border border-red-200 px-5 py-4 text-sm text-[#DC2626] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
+          <div className="rounded-xl bg-[#FDF3F3] border border-[#EFCACA] px-5 py-4 text-sm text-[#B43C3C] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
             <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-5 h-5 text-[#DC2626] shrink-0" />
+              <AlertCircle className="w-5 h-5 text-[#B43C3C] shrink-0" />
               <div>
-                <strong className="font-bold block text-[#0B192C]">Evaluation Error</strong>
-                <span className="text-[#475569] text-xs sm:text-sm">{error}</span>
+                <strong className="font-bold block text-[#1A2736]">Evaluation Error</strong>
+                <span className="text-[#52606D] text-xs sm:text-sm">{error}</span>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
@@ -484,7 +490,7 @@ export default function App() {
                 type="button"
                 onClick={handleRunAnalysis}
                 disabled={isLoading}
-                className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#B43C3C] hover:bg-[#992F2F] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                 <span>Retry Analysis</span>
@@ -492,7 +498,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setError(null)}
-                className="px-3 py-2 text-[#475569] hover:text-[#0B192C] text-xs font-medium rounded-xl hover:bg-red-100/60 transition-colors cursor-pointer"
+                className="px-3 py-2 text-[#52606D] hover:text-[#1A2736] text-xs font-medium rounded-lg hover:bg-[#EFCACA]/30 transition-colors cursor-pointer"
               >
                 Dismiss
               </button>
@@ -565,11 +571,12 @@ export default function App() {
               onExploreLiveJobsForField={handleExploreLiveJobsForField}
               onImproveResumeForRole={(role) => handleOpenResumeStudio('improve', role)}
               onBuildResumeFromScratch={() => handleOpenResumeStudio('build')}
-              onAuditSpecificRole={handleAuditSpecificRole}
               onPromptSignIn={signInWithGoogle}
               onSyncResumeToAccount={(text, filename) => {
                 if (user && profile) {
-                  syncActiveResume(text, filename);
+                  syncActiveResume(text, filename).catch((err) =>
+                    console.error('Active resume sync failed:', err)
+                  );
                 }
               }}
             />
@@ -586,7 +593,9 @@ export default function App() {
               autoSearchNonce={jobSearchNonce}
               discovery={discovery}
               resumeText={resumeText}
+              isAnonymizeEnabled={isAnonymizeEnabled}
               onAuditOpening={handleAuditLiveOpening}
+              onCheckCustomPosting={() => setCurrentView('analyze')}
               onGoToDiscovery={() => setCurrentView('discover')}
             />
           </div>
@@ -612,7 +621,9 @@ export default function App() {
               onApplyAndDiscover={handleApplyResumeAndDiscover}
               onSyncResumeToAccount={(text, filename) => {
                 if (user && profile) {
-                  syncActiveResume(text, filename);
+                  syncActiveResume(text, filename).catch((err) =>
+                    console.error('Active resume sync failed:', err)
+                  );
                 }
               }}
               onPromptSignIn={signInWithGoogle}
@@ -620,7 +631,7 @@ export default function App() {
           </div>
         )}
 
-        {/* View 5: Targeted 5-Dimension Job Audit */}
+        {/* View 5: Compare Resume to a Specific Job (Inputs) */}
         {currentView === 'analyze' && (
           <div className="animate-fade-in space-y-6">
             <InputSection
@@ -642,41 +653,85 @@ export default function App() {
               onLoadPreset={handleSelectPreset}
               isAnonymizeEnabled={isAnonymizeEnabled}
               setIsAnonymizeEnabled={setIsAnonymizeEnabled}
+              hasReport={Boolean(report)}
+              onViewReport={() => setCurrentView('reports')}
+              onBackToJobs={() => setCurrentView('jobs')}
             />
           </div>
         )}
 
-        {/* View 6: Qualification Audit Dossier */}
+        {/* View 6: Job Match Report */}
         {currentView === 'reports' && (
           <div className="animate-fade-in space-y-6">
-            {/* Saved Audits Switcher for Signed-In Accounts */}
+            {/* Contextual Back Link + Header Switcher */}
+            <div className="space-y-3 pb-4 border-b border-[#E5E2D9] max-w-6xl mx-auto">
+              <button
+                type="button"
+                onClick={() => setCurrentView('jobs')}
+                className="ar-link inline-flex items-center gap-1.5 text-xs sm:text-sm"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Browse Jobs</span>
+              </button>
+
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#1A2736] tracking-tight">
+                    Your Job Match Report
+                  </h2>
+                  <p className="text-sm sm:text-base text-[#52606D]">
+                    See how well your resume lines up with this posting and what to highlight before you apply.
+                  </p>
+                </div>
+                <div className="inline-flex p-1 rounded-xl bg-[#FAF8F4] border border-[#E5E2D9] self-start lg:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('analyze')}
+                    className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-[#52606D] hover:text-[#1A2736] cursor-pointer whitespace-nowrap"
+                  >
+                    Edit Posting
+                  </button>
+                  <span className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#1A2736] border border-[#E5E2D9]/60 whitespace-nowrap">
+                    View Match Report
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Saved Reports Switcher for Signed-In Accounts */}
             {user && savedAudits.length > 0 && (
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#0B192C]">
-                  <Cloud className="w-4 h-4 text-[#0052FF]" />
-                  <span>Saved Job Audits ({savedAudits.length})</span>
+              <div className="ar-card p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#1A2736]">
+                  <Cloud className="w-4 h-4 text-[#255A92]" />
+                  <span>Saved Match Reports ({savedAudits.length})</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {savedAudits.slice(0, 6).map((item) => (
                     <div
                       key={item.id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-[#F8FAFC] pl-2.5 pr-1 py-1 text-xs"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2D9] bg-[#FAF8F4] pl-2.5 pr-1 py-1 text-xs"
                     >
                       <button
                         type="button"
                         onClick={() => handleLoadSavedAudit(item)}
-                        className="font-semibold text-[#0B192C] hover:text-[#0052FF] cursor-pointer flex items-center gap-1.5"
+                        className="font-semibold text-[#1A2736] hover:text-[#255A92] cursor-pointer flex items-center gap-1.5"
                       >
                         <span className="max-w-[160px] truncate">{item.jobTitle}</span>
-                        <span className="font-mono font-bold text-[#0052FF] tabular-nums">
+                        <span className="font-mono font-bold text-[#255A92] tabular-nums">
                           {item.totalWeightedScore}
                         </span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteSavedJobAudit(item.id)}
-                        className="p-1 text-slate-400 hover:text-[#DC2626] rounded cursor-pointer"
-                        title="Delete saved audit"
+                        onClick={async () => {
+                          try {
+                            await deleteSavedJobAudit(item.id);
+                          } catch (err: any) {
+                            setError(err?.message || 'Failed to delete saved report.');
+                          }
+                        }}
+                        className="p-1 text-[#52606D] hover:text-[#B43C3C] rounded cursor-pointer"
+                        title="Delete saved report"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -689,62 +744,69 @@ export default function App() {
             {report ? (
               <div id="report-results-view" className="space-y-6">
                 {/* Clean Sticky Report Navigation Toolbar */}
-                <div className="sticky top-[72px] z-20 bg-white/95 backdrop-blur-md p-2.5 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="sticky top-[72px] z-20 bg-white/95 backdrop-blur-md p-2.5 rounded-xl border border-[#E5E2D9] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
                     <button
                       type="button"
                       onClick={() => scrollToSection('fit-score-card')}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F5FF] text-[#0B192C] hover:text-[#0052FF] flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-[#EAF1F8] text-[#1A2736] hover:text-[#1D4672] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#0052FF]" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#255A92]" />
                       <span className="font-mono tabular-nums">
-                        Fit Score ({report.totalWeightedScore})
+                        Match Score ({report.totalWeightedScore}%)
                       </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => scrollToSection('dimension-breakdown')}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F5FF] text-[#0B192C] hover:text-[#0052FF] flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-[#EAF1F8] text-[#1A2736] hover:text-[#1D4672] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Calculator className="w-3.5 h-3.5 text-[#0D9488]" />
-                      <span>5 Dimensions</span>
+                      <Calculator className="w-3.5 h-3.5 text-[#255A92]" />
+                      <span>Score Breakdown</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => scrollToSection('requirements-matrix')}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F5FF] text-[#0B192C] hover:text-[#0052FF] flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-[#EAF1F8] text-[#1A2736] hover:text-[#1D4672] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Layers className="w-3.5 h-3.5 text-[#059669]" />
-                      <span>Requirements ({report.mandatoryRequirements.length})</span>
+                      <Layers className="w-3.5 h-3.5 text-[#255A92]" />
+                      <span>
+                        Requirements (
+                        {(Array.isArray(report.mandatoryRequirements)
+                          ? report.mandatoryRequirements
+                          : []
+                        ).length}
+                        )
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => scrollToSection('perspective-assessments')}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F5FF] text-[#0B192C] hover:text-[#0052FF] flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-[#EAF1F8] text-[#1A2736] hover:text-[#1D4672] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <UserCheck className="w-3.5 h-3.5 text-[#0052FF]" />
-                      <span>Recruiter &amp; HM</span>
+                      <UserCheck className="w-3.5 h-3.5 text-[#255A92]" />
+                      <span>Employer View</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => scrollToSection('strengths-gaps')}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F5FF] text-[#0B192C] hover:text-[#0052FF] flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-[#EAF1F8] text-[#1A2736] hover:text-[#1D4672] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-[#059669]" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#255A92]" />
                       <span>Strengths &amp; Gaps</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => scrollToSection('application-advice')}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F5FF] text-[#0B192C] hover:text-[#0052FF] flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-[#EAF1F8] text-[#1A2736] hover:text-[#1D4672] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <FileText className="w-3.5 h-3.5 text-[#4F46E5]" />
-                      <span>Action Playbook</span>
+                      <FileText className="w-3.5 h-3.5 text-[#C4A97C]" />
+                      <span>Next Steps</span>
                     </button>
                   </div>
 
@@ -753,10 +815,10 @@ export default function App() {
                       type="button"
                       onClick={handleSaveCurrentAudit}
                       disabled={isSavingAudit || isAuditSaved}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                         isAuditSaved
-                          ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-                          : 'bg-white hover:bg-slate-50 text-[#0B192C] border-slate-200'
+                          ? 'bg-[#E5EFE8] text-[#235342] border-[#C5DDD0]'
+                          : 'bg-white hover:bg-[#FAF8F4] text-[#1A2736] border-[#E5E2D9]'
                       }`}
                     >
                       {isAuditSaved ? (
@@ -766,8 +828,8 @@ export default function App() {
                         </>
                       ) : (
                         <>
-                          <Bookmark className="w-3.5 h-3.5 text-[#0052FF]" />
-                          <span>{user ? 'Save Audit' : 'Sign In to Save'}</span>
+                          <Bookmark className="w-3.5 h-3.5 text-[#255A92]" />
+                          <span>{user ? 'Save Report' : 'Sign In to Save'}</span>
                         </>
                       )}
                     </button>
@@ -775,7 +837,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setIsExportOpen(true)}
-                      className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-[#0052FF] hover:bg-[#0041CC] text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      className="ar-btn-primary px-4 py-1.5 text-xs"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span>Print / Export PDF</span>
@@ -792,23 +854,23 @@ export default function App() {
                   />
                 </div>
 
-                {/* Executive Summary */}
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-6">
-                  <h3 className="text-xs font-semibold text-[#0052FF] mb-2">
-                    Executive Career Intelligence Summary
+                {/* Overall Summary */}
+                <div className="ar-card p-6">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#255A92] mb-2">
+                    Overall Summary
                   </h3>
-                  <p className="text-base text-[#0B192C] leading-relaxed">
+                  <p className="text-base text-[#1A2736] leading-relaxed">
                     {report.executiveSummary}
                   </p>
                 </div>
 
-                {/* 2. 5-Dimension Breakdown */}
+                {/* 2. Score Breakdown */}
                 <DimensionBreakdown report={report} />
 
-                {/* 3. Mandatory Requirements Matrix */}
+                {/* 3. Job Requirements Checklist */}
                 <RequirementsMatrix requirements={report.mandatoryRequirements} />
 
-                {/* 4. Dual Perspective Assessments */}
+                {/* 4. Employer View Assessments */}
                 <DualPerspectiveAssessments
                   recruiterScreening={report.recruiterScreening}
                   hiringManagerAssessment={report.hiringManagerAssessment}
@@ -820,33 +882,33 @@ export default function App() {
                   gaps={report.qualificationGaps}
                 />
 
-                {/* 6. Strategic Application Advice */}
+                {/* 6. Next Steps & Application Tips */}
                 <ApplicationAdviceCard
                   advice={report.applicationAdvice}
                   onOpenExport={() => setIsExportOpen(true)}
                 />
               </div>
             ) : (
-              <div className="bg-white border border-slate-200/80 rounded-3xl p-10 sm:p-14 text-center max-w-xl mx-auto space-y-5">
-                <div className="w-12 h-12 rounded-2xl bg-[#F0F5FF] text-[#0052FF] mx-auto flex items-center justify-center">
+              <div className="ar-card rounded-2xl p-10 sm:p-14 text-center max-w-xl mx-auto space-y-5">
+                <div className="w-12 h-12 rounded-xl bg-[#EAF1F8] text-[#255A92] mx-auto flex items-center justify-center">
                   <FileSearch className="w-6 h-6" />
                 </div>
                 <div className="space-y-1.5">
-                  <h2 className="text-xl font-bold text-[#0B192C]">
-                    No Qualification Dossier Yet
+                  <h2 className="text-xl font-bold text-[#1A2736]">
+                    No Match Report Yet
                   </h2>
-                  <p className="text-sm text-[#475569] max-w-md mx-auto leading-relaxed">
-                    Benchmark your resume against a specific job posting to generate a weighted 5-dimension report and recruiter-ready printable PDF.
+                  <p className="text-sm text-[#52606D] max-w-md mx-auto leading-relaxed">
+                    Paste your resume and a job posting to see how well you match, which requirements you meet, and tips for applying.
                   </p>
                 </div>
                 <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => setCurrentView('analyze')}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0052FF] hover:bg-[#0041CC] text-white transition-colors inline-flex items-center gap-2 cursor-pointer"
+                    className="ar-btn-primary px-5 py-2.5 text-sm"
                   >
                     <FileSearch className="w-4 h-4" />
-                    <span>Run a Targeted Job Audit</span>
+                    <span>Compare a Job Now</span>
                   </button>
                   <button
                     type="button"
@@ -854,9 +916,9 @@ export default function App() {
                       handleSelectPreset(SAMPLE_PRESETS[0]);
                       setCurrentView('analyze');
                     }}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#F8FAFC] hover:bg-slate-100 text-[#0B192C] border border-slate-200 transition-colors cursor-pointer"
+                    className="ar-btn-secondary px-5 py-2.5 text-sm"
                   >
-                    Try Sample Scenario
+                    Try an Example
                   </button>
                 </div>
               </div>
@@ -866,46 +928,37 @@ export default function App() {
       </main>
 
       {/* Quiet, Refined Consumer Footer */}
-      <footer className="border-t border-slate-200/80 bg-white mt-16">
+      <footer className="border-t border-[#E5E2D9] bg-white mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-1">
-              <p className="text-base font-extrabold font-display tracking-tight text-[#0B192C]">
-                Agent Roger
-              </p>
-              <p className="text-xs text-[#64748B]">
-                AI Career Intelligence for job seekers, career switchers, and hiring teams.
+            <div className="space-y-1.5">
+              <BrandMark size="sm" />
+              <p className="text-xs text-[#52606D]">
+                AI career guide for job seekers, career switchers, and hiring teams.
               </p>
             </div>
 
-            <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-6 text-sm text-[#475569]">
+            <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-6 text-sm text-[#52606D]">
               <button
                 type="button"
                 onClick={() => setCurrentView('discover')}
-                className="hover:text-[#0052FF] transition-colors cursor-pointer"
+                className="hover:text-[#255A92] transition-colors cursor-pointer"
               >
-                Career Discovery
+                Career Matches
               </button>
               <button
                 type="button"
                 onClick={() => setCurrentView('jobs')}
-                className="hover:text-[#0052FF] transition-colors cursor-pointer"
+                className="hover:text-[#255A92] transition-colors cursor-pointer"
               >
-                Live Job Search
+                Browse Jobs
               </button>
               <button
                 type="button"
                 onClick={() => setCurrentView('resume')}
-                className="hover:text-[#0052FF] transition-colors cursor-pointer"
+                className="hover:text-[#255A92] transition-colors cursor-pointer"
               >
                 Resume Studio
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentView('analyze')}
-                className="hover:text-[#0052FF] transition-colors cursor-pointer"
-              >
-                Targeted Audit
               </button>
               <button
                 type="button"
@@ -913,19 +966,19 @@ export default function App() {
                   setIsFirstTimeOnboarding(false);
                   setIsCareerProfileOpen(true);
                 }}
-                className="hover:text-[#0052FF] transition-colors cursor-pointer"
+                className="hover:text-[#255A92] transition-colors cursor-pointer"
               >
                 Career Fields
               </button>
             </nav>
           </div>
 
-          <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#64748B]">
+          <div className="pt-5 border-t border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#52606D]">
             <p className="max-w-3xl leading-relaxed">
-              Guest free trials run strictly in-memory. Signed-in accounts privately save only the career profiles, discoveries, resume drafts, and audits you choose to store. Client-side anonymization removes direct personal contact details before analysis.
+              Guest free trials stay in your browser. Signed-in accounts save only the career profiles, job matches, resume drafts, and reports you choose to store. Personal contact details are automatically hidden before analysis.
             </p>
-            <span className="inline-flex items-center gap-1.5 text-[#334155] font-medium whitespace-nowrap shrink-0">
-              <Lock className="w-3.5 h-3.5 text-[#0D9488]" />
+            <span className="inline-flex items-center gap-1.5 text-[#1A2736] font-medium whitespace-nowrap shrink-0">
+              <Lock className="w-3.5 h-3.5 text-[#255A92]" />
               <span>{user ? 'Private Cloud Workspace' : 'Guest Privacy Mode'}</span>
             </span>
           </div>

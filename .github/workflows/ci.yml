@@ -18,16 +18,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
 
       - name: TypeScript typecheck
-        run: npm run lint
+        run: bun run lint
+
+      - name: ESLint & Firestore security rules lint
+        run: bunx eslint .
 
       - name: Build production bundle
-        run: npm run build
+        run: bun run build
 
-      - name: Run unit & resilience test suites
-        run: npm test
+      - name: Run deterministic Browse Jobs & SSR suite
+        run: bun run test:jobs

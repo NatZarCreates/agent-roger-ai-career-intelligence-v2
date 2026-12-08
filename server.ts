@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -16,8 +17,20 @@ import {
   ResumeImprovementResult,
   ResumeBuilderInput,
   BuiltResumeResult,
+  StructuredResumeDocument,
 } from './src/types/career';
 import { executeWithRetry, classifyGeminiError } from './src/utils/geminiResilience';
+import { computeDeterministicResumeDiagnostics } from './src/utils/resumeDiagnostic';
+import { formatStructuredResumeToText, normalizeCondensedResumeText } from './src/utils/resumeFormatter';
+import {
+  sanitizeJobText,
+  shouldQueryProvider,
+  getJobicyGeoSlug,
+  isJobLocationAndModeEligible,
+  filterEligibleJobOpenings,
+  sanitizeJobOpening,
+  reconcileJobSearchResponse,
+} from './src/utils/jobSearchUtils';
 
 dotenv.config();
 
@@ -83,6 +96,7 @@ async function generateStructuredWithFallback(
           config: {
             systemInstruction,
             responseMimeType: 'application/json',
+            seed: 42,
             ...(responseSchema ? { responseSchema } : {}),
           },
         }),
@@ -102,6 +116,7 @@ async function generateStructuredWithFallback(
           config: {
             systemInstruction,
             responseMimeType: 'application/json',
+            seed: 42,
             ...(responseSchema ? { responseSchema } : {}),
           },
         }),
@@ -110,6 +125,105 @@ async function generateStructuredWithFallback(
     );
   }
 }
+
+const STRUCTURED_RESUME_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    fullNameOrLabel: { type: Type.STRING, description: 'Candidate name or redacted label such as Candidate A.' },
+    headline: { type: Type.STRING, description: 'Concise professional role headline.' },
+    contactItems: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Location, phone, email, LinkedIn/portfolio items (keep anonymized placeholders like [Phone] intact if present).',
+    },
+    summary: { type: Type.STRING, description: 'Polished 2-4 sentence professional summary.' },
+    skillGroups: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          category: { type: Type.STRING, description: 'Skill group label (e.g. AI & Machine Learning, Data & Analytics, Core Tools).' },
+          items: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ['category', 'items'],
+      },
+    },
+    experience: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          roleTitle: { type: Type.STRING },
+          company: { type: Type.STRING },
+          location: { type: Type.STRING },
+          dates: { type: Type.STRING },
+          bullets: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ['roleTitle', 'company', 'bullets'],
+      },
+    },
+    education: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          credential: { type: Type.STRING },
+          institution: { type: Type.STRING },
+          year: { type: Type.STRING },
+          details: { type: Type.STRING },
+        },
+        required: ['credential', 'institution'],
+      },
+    },
+    certifications: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: ['fullNameOrLabel', 'contactItems', 'summary', 'skillGroups', 'experience', 'education'],
+};
+
+function sanitizeStructuredResume(raw: any, fallbackTitle: string): StructuredResumeDocument | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  return {
+    fullNameOrLabel: String(raw.fullNameOrLabel || fallbackTitle || 'Candidate').trim(),
+    headline: raw.headline ? String(raw.headline).trim() : undefined,
+    contactItems: Array.isArray(raw.contactItems) ? raw.contactItems.map((c: any) => String(c).trim()).filter(Boolean) : [],
+    summary: raw.summary ? String(raw.summary).trim() : undefined,
+    skillGroups: Array.isArray(raw.skillGroups)
+      ? raw.skillGroups
+          .map((g: any) => ({
+            category: String(g?.category || 'Core Skills').trim(),
+            items: Array.isArray(g?.items) ? g.items.map((i: any) => String(i).trim()).filter(Boolean) : [],
+          }))
+          .filter((g: any) => g.items.length > 0)
+      : [],
+    experience: Array.isArray(raw.experience)
+      ? raw.experience.map((e: any) => ({
+          roleTitle: String(e?.roleTitle || 'Experience').trim(),
+          company: String(e?.company || '').trim(),
+          location: e?.location ? String(e.location).trim() : undefined,
+          dates: e?.dates ? String(e.dates).trim() : undefined,
+          bullets: Array.isArray(e?.bullets)
+            ? e.bullets.map((b: any) => String(b).replace(/^[•*\-–]\s*/, '').trim()).filter(Boolean)
+            : [],
+        }))
+      : [],
+    education: Array.isArray(raw.education)
+      ? raw.education.map((ed: any) => ({
+          credential: String(ed?.credential || '').trim(),
+          institution: String(ed?.institution || '').trim(),
+          year: ed?.year ? String(ed.year).trim() : undefined,
+          details: ed?.details ? String(ed.details).trim() : undefined,
+        }))
+      : [],
+    certifications: Array.isArray(raw.certifications)
+      ? raw.certifications.map((c: any) => String(c).trim()).filter(Boolean)
+      : [],
+  };
+}
+
+const improveResumeCache = new Map<string, ResumeImprovementResult>();
 
 function parseModelJson<T = any>(rawText: string, contextLabel: string): T {
   if (!rawText || !rawText.trim()) {
@@ -292,9 +406,9 @@ function computeProgrammaticScore(
 // POST /api/parse-document: Safe PDF, DOCX, and Text extraction with size validation
 app.post('/api/parse-document', async (req: Request, res: Response) => {
   try {
-    const { filename, fileData } = req.body;
-    if (!fileData) {
-      res.status(400).json({ error: 'No file data received.' });
+    const { filename, fileData } = req.body || {};
+    if (typeof fileData !== 'string' || !fileData.trim()) {
+      res.status(400).json({ error: 'No valid file data received.' });
       return;
     }
 
@@ -307,7 +421,8 @@ app.post('/api/parse-document', async (req: Request, res: Response) => {
       return;
     }
 
-    const lowerName = (filename || '').toLowerCase();
+    const safeFilename = typeof filename === 'string' ? filename : '';
+    const lowerName = safeFilename.toLowerCase();
     let extractedText = '';
 
     if (lowerName.endsWith('.pdf')) {
@@ -345,7 +460,11 @@ app.post('/api/parse-document', async (req: Request, res: Response) => {
       return;
     }
 
-    const cleanedText = extractedText.trim();
+    const cleanedText = extractedText
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
     if (!cleanedText) {
       res.status(422).json({
         error: 'The uploaded document contains no readable text. It may contain scanned images without OCR.',
@@ -372,11 +491,11 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     const payload = req.body as AnalysisInputPayload;
     const { resumeText, jobDescriptionText, preferences, jobTitle, companyName, manualJobSalaryRange } = payload;
 
-    if (!resumeText || !resumeText.trim()) {
+    if (typeof resumeText !== 'string' || !resumeText.trim()) {
       res.status(400).json({ error: 'Candidate resume text is required.' });
       return;
     }
-    if (!jobDescriptionText || !jobDescriptionText.trim()) {
+    if (typeof jobDescriptionText !== 'string' || !jobDescriptionText.trim()) {
       res.status(400).json({ error: 'Job description text is required.' });
       return;
     }
@@ -1157,18 +1276,19 @@ ${resumeText.slice(0, 35000)}`;
 });
 
 function stripHtmlToPlain(html: string): string {
-  return String(html || '')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
+  return sanitizeJobText(html);
+}
+
+function isSafeHttpUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function formatDateHint(dateInput: unknown): string {
@@ -1200,30 +1320,33 @@ async function fetchLivePublicJobBoards(
 
   const headers = { 'User-Agent': 'AgentRogerCareerIntelligence/2.0' };
 
-  const isUsQuery = /\b(us|usa|united states)\b/i.test(cleanLocation);
-  const jobicyGeo = isUsQuery ? '&geo=usa' : '';
+  const queryRemotive = shouldQueryProvider('remotive', cleanLocation, cleanWorkMode);
+  const queryJobicy = shouldQueryProvider('jobicy', cleanLocation, cleanWorkMode);
+  const queryHimalayas = shouldQueryProvider('himalayas', cleanLocation, cleanWorkMode);
+  const queryArbeitnow = shouldQueryProvider('arbeitnow', cleanLocation, cleanWorkMode);
+
+  const jobicySlug = getJobicyGeoSlug(cleanLocation);
+  const jobicyGeo = jobicySlug ? `&geo=${encodeURIComponent(jobicySlug)}` : '';
+
+  const fetchJsonOrNull = (url: string) =>
+    fetch(url, { headers, signal: AbortSignal.timeout(5500) }).then((r) => (r.ok ? r.json() : null));
 
   const requests = await Promise.allSettled([
-    fetch(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(cleanQuery)}&limit=25`, {
-      headers,
-      signal: AbortSignal.timeout(5500),
-    }).then((r) => (r.ok ? r.json() : null)),
-    fetch(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(primaryTag)}&limit=25`, {
-      headers,
-      signal: AbortSignal.timeout(5500),
-    }).then((r) => (r.ok ? r.json() : null)),
-    fetch(`https://jobicy.com/api/v2/remote-jobs?count=20${primaryTag ? `&tag=${encodeURIComponent(primaryTag)}` : ''}${jobicyGeo}`, {
-      headers,
-      signal: AbortSignal.timeout(5500),
-    }).then((r) => (r.ok ? r.json() : null)),
-    fetch(`https://himalayas.app/jobs/api?limit=40`, {
-      headers,
-      signal: AbortSignal.timeout(5500),
-    }).then((r) => (r.ok ? r.json() : null)),
-    fetch(`https://www.arbeitnow.com/api/job-board-api`, {
-      headers,
-      signal: AbortSignal.timeout(5500),
-    }).then((r) => (r.ok ? r.json() : null)),
+    queryRemotive
+      ? fetchJsonOrNull(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(cleanQuery)}&limit=25`)
+      : Promise.resolve(null),
+    queryRemotive
+      ? fetchJsonOrNull(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(primaryTag)}&limit=25`)
+      : Promise.resolve(null),
+    queryJobicy
+      ? fetchJsonOrNull(`https://jobicy.com/api/v2/remote-jobs?count=20${primaryTag ? `&tag=${encodeURIComponent(primaryTag)}` : ''}${jobicyGeo}`)
+      : Promise.resolve(null),
+    queryHimalayas
+      ? fetchJsonOrNull(`https://himalayas.app/jobs/api?limit=40`)
+      : Promise.resolve(null),
+    queryArbeitnow
+      ? fetchJsonOrNull(`https://www.arbeitnow.com/api/job-board-api`)
+      : Promise.resolve(null),
   ]);
 
   type RawBoardItem = {
@@ -1243,11 +1366,40 @@ async function fetchLivePublicJobBoards(
   const seenKeys = new Set<string>();
 
   const pushCandidate = (item: RawBoardItem) => {
-    if (!item.title || !item.applyUrl || !item.applyUrl.startsWith('http')) return;
-    const key = `${item.title.toLowerCase().trim()}::${item.company.toLowerCase().trim()}`;
+    const cleanTitle = sanitizeJobText(item.title);
+    const cleanCompany = sanitizeJobText(item.company);
+    const cleanItemLoc = sanitizeJobText(item.location);
+    if (!cleanTitle || !isSafeHttpUrl(item.applyUrl)) return;
+
+    // Deterministic geographic & work-mode eligibility check (never relax constraints)
+    if (
+      !isJobLocationAndModeEligible(
+        {
+          title: cleanTitle,
+          location: cleanItemLoc,
+          workType: item.workType,
+          sourceName: item.sourceName,
+        },
+        cleanLocation,
+        cleanWorkMode
+      )
+    ) {
+      return;
+    }
+
+    const key = `${cleanTitle.toLowerCase()}::${cleanCompany.toLowerCase()}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
-    candidates.push(item);
+
+    candidates.push({
+      ...item,
+      title: cleanTitle,
+      company: cleanCompany || 'Hiring Organization',
+      location: cleanItemLoc || 'Not specified',
+      salaryRange: sanitizeJobText(item.salaryRange) || 'Not listed',
+      postedHint: sanitizeJobText(item.postedHint) || 'Active public listing',
+      description: sanitizeJobText(item.description),
+    });
   };
 
   // Remotive (indices 0 & 1)
@@ -1301,7 +1453,7 @@ async function fetchLivePublicJobBoards(
         salary = `${j.currency || 'USD'} ${Number(j.minSalary).toLocaleString()}–${Number(j.maxSalary).toLocaleString()}`;
       }
       const locList = Array.isArray(j.locationRestrictions) && j.locationRestrictions.length > 0
-        ? j.locationRestrictions.slice(0, 2).join(', ')
+        ? j.locationRestrictions.slice(0, 3).join(', ')
         : 'Remote / Worldwide';
       pushCandidate({
         title: String(j.title || '').trim(),
@@ -1318,7 +1470,7 @@ async function fetchLivePublicJobBoards(
     }
   }
 
-  // Arbeitnow (index 4)
+  // Arbeitnow (index 4) — only queried for Europe/Germany/Worldwide requests, still geo-checked above
   if (requests[4].status === 'fulfilled' && Array.isArray(requests[4].value?.data)) {
     for (const j of requests[4].value.data) {
       pushCandidate({
@@ -1369,8 +1521,10 @@ async function fetchLivePublicJobBoards(
     if (wantRemote && item.workType === 'Remote') score += 4;
     if (wantOnsite && item.workType === 'On-site') score += 4;
     if (locLower.includes('united states') || locLower.includes('us') || locLower.includes('usa')) {
-      if (itemLocLower.includes('usa') || itemLocLower.includes('us') || itemLocLower.includes('united states') || itemLocLower.includes('worldwide') || itemLocLower.includes('anywhere') || itemLocLower.includes('americas')) {
-        score += 5;
+      if (itemLocLower.includes('usa') || itemLocLower.includes('us') || itemLocLower.includes('united states')) {
+        score += 6;
+      } else if (itemLocLower.includes('worldwide') || itemLocLower.includes('anywhere') || itemLocLower.includes('americas')) {
+        score += 3;
       }
     } else if (locLower && locLower !== 'any' && itemLocLower.includes(locLower)) {
       score += 6;
@@ -1389,7 +1543,7 @@ async function fetchLivePublicJobBoards(
       ? `${item.description.slice(0, 257).trim()}...`
       : item.description || `Live ${item.title} opening at ${item.company}.`;
 
-    return {
+    return sanitizeJobOpening({
       id: `board-${Date.now()}-${idx}`,
       title: item.title.slice(0, 140),
       company: item.company.slice(0, 120),
@@ -1401,7 +1555,7 @@ async function fetchLivePublicJobBoards(
       whyItFits: `Matches your live search for "${cleanQuery}" on ${item.sourceName}.`,
       applyUrl: item.applyUrl,
       sourceName: item.sourceName,
-    };
+    });
   });
 
   const sources: GroundingSource[] = openings.slice(0, 6).map((o) => ({
@@ -1442,9 +1596,10 @@ ${resumeContext ? `- Candidate Background Summary (use to explain why each role 
 
 INSTRUCTIONS:
 1. Search live public job listings on major career boards and company career portals (Greenhouse, Lever, Ashby, LinkedIn Jobs, Built In, Wellfound, Indeed, Glassdoor, company career sites).
-2. Return 6 to 8 real, relevant job openings found in your search results.
-3. For EVERY opening, provide the real public URL found in your search results — NEVER invent fake URLs. If a specific listing URL isn't directly returned, use the verified company careers or job board search page URL from your search results.
-4. Output ONLY a JSON block inside \`\`\`json ... \`\`\` matching this exact shape:
+2. Return ONLY job openings that strictly match Location "${cleanLocation}" and Work Mode "${cleanWorkMode}". Never substitute roles from other countries or cities to pad results. If fewer than 6 qualify, return only the matching ones or an empty array.
+3. For EVERY opening, provide the real public URL found in your search results — NEVER invent fake URLs.
+4. Output plain text only inside JSON fields (no HTML tags).
+5. Output ONLY a JSON block inside \`\`\`json ... \`\`\` matching this exact shape:
 {
   "marketNote": "1-2 sentence current hiring market snapshot for this role and location based on search results.",
   "openings": [
@@ -1500,10 +1655,10 @@ INSTRUCTIONS:
       for (const chunk of groundingChunks) {
         const uri = chunk?.web?.uri;
         const title = chunk?.web?.title;
-        if (uri && typeof uri === 'string' && uri.startsWith('http') && !seenUris.has(uri)) {
+        if (isSafeHttpUrl(uri) && !seenUris.has(uri)) {
           seenUris.add(uri);
           groundingSources.push({
-            title: String(title || uri).slice(0, 140),
+            title: sanitizeJobText(title || uri).slice(0, 140),
             uri,
           });
         }
@@ -1524,12 +1679,12 @@ INSTRUCTIONS:
         console.warn('Search grounding JSON fallback parse:', parseErr);
       }
 
-      marketNote = String(parsed.marketNote || '');
+      marketNote = sanitizeJobText(parsed.marketNote || '');
       const validWorkTypes = ['Remote', 'Hybrid', 'On-site', 'Not specified'];
       const rawOpenings = Array.isArray(parsed.openings) ? parsed.openings : [];
 
-      openings = rawOpenings.slice(0, 10).map((item: any, idx: number) => {
-        let applyUrl = typeof item.applyUrl === 'string' && item.applyUrl.startsWith('http') ? item.applyUrl.trim() : '';
+      const parsedTier1: LiveJobOpening[] = rawOpenings.slice(0, 10).map((item: any, idx: number) => {
+        let applyUrl = isSafeHttpUrl(item.applyUrl) ? item.applyUrl.trim() : '';
         if (!applyUrl && groundingSources[idx]) {
           applyUrl = groundingSources[idx].uri;
         }
@@ -1538,47 +1693,41 @@ INSTRUCTIONS:
           applyUrl = `https://www.google.com/search?q=${q}&ibp=htl;jobs`;
         }
 
-        return {
+        return sanitizeJobOpening({
           id: `opening-${Date.now()}-${idx}`,
-          title: String(item.title || cleanQuery).slice(0, 140),
-          company: String(item.company || 'Hiring Organization').slice(0, 120),
-          location: String(item.location || cleanLocation).slice(0, 100),
+          title: String(item.title || cleanQuery),
+          company: String(item.company || 'Hiring Organization'),
+          location: String(item.location || cleanLocation),
           workType: (validWorkTypes.includes(item.workType) ? item.workType : 'Not specified') as LiveJobOpening['workType'],
-          salaryRange: String(item.salaryRange || 'Not listed').slice(0, 80),
-          postedHint: String(item.postedHint || 'Public online listing').slice(0, 60),
-          summary: String(item.summary || 'Public job listing matching your search criteria.').slice(0, 420),
-          whyItFits: String(item.whyItFits || 'Matches your target job search criteria.').slice(0, 260),
+          salaryRange: String(item.salaryRange || 'Not listed'),
+          postedHint: String(item.postedHint || 'Public online listing'),
+          summary: String(item.summary || 'Public job listing matching your search criteria.'),
+          whyItFits: String(item.whyItFits || 'Matches your target job search criteria.'),
           applyUrl,
-          sourceName: String(item.sourceName || 'Web Listing').slice(0, 80),
-        };
+          sourceName: String(item.sourceName || 'Web Listing'),
+        });
       });
 
-      if (openings.length === 0 && groundingSources.length > 0) {
-        groundingSources.slice(0, 8).forEach((src, idx) => {
-          openings.push({
-            id: `grounded-${Date.now()}-${idx}`,
-            title: src.title,
-            company: 'Public Job Board / Employer Portal',
-            location: cleanLocation,
-            workType: cleanWorkMode === 'remote' ? 'Remote' : 'Not specified',
-            salaryRange: 'See listing',
-            postedHint: 'Verified live web result',
-            summary: 'Verified public job search result returned via live web grounding. Click to view full role details and apply directly.',
-            whyItFits: `Directly matches your live search for "${cleanQuery}".`,
-            applyUrl: src.uri,
-            sourceName: 'Verified Web Source',
-          });
-        });
+      openings = filterEligibleJobOpenings(parsedTier1, cleanLocation, cleanWorkMode);
+
+      if (openings.length === 0) {
+        // Clear Tier 1 artifacts before falling through to live public job board feeds
+        groundingSources = [];
+        marketNote = '';
       }
     }
 
-    // Tier 2: Live Public Job Board APIs (Remotive, Jobicy, Himalayas, Arbeitnow) + Gemini relevance curation
+    // Tier 2: Live Public Job Board APIs (with provider coverage & geo filtering) + Gemini relevance curation
     if (openings.length === 0) {
       const boardResults = await fetchLivePublicJobBoards(cleanQuery, cleanLocation, cleanWorkMode);
-      const candidatePool = boardResults.openings;
+      const candidatePool = filterEligibleJobOpenings(
+        boardResults.openings.map(sanitizeJobOpening),
+        cleanLocation,
+        cleanWorkMode
+      );
 
       if (candidatePool.length > 0) {
-        marketNote = `Found active public listings matching "${cleanQuery}" across live job boards (Remotive, Jobicy, Himalayas, and Arbeitnow). Click any opening to apply directly or run a targeted 5-dimension audit.`;
+        marketNote = `Found ${candidatePool.length} geographically eligible live openings matching "${cleanQuery}" in ${cleanLocation}.`;
 
         try {
           const enrichSchema = {
@@ -1602,18 +1751,18 @@ INSTRUCTIONS:
           const enrichPrompt = `Target search: "${cleanQuery}" in "${cleanLocation}" (work mode: ${cleanWorkMode}).
 ${resumeContext ? `Candidate background: ${String(resumeContext).slice(0, 700)}` : ''}
 
-Candidate live job board listings (0-indexed):
+Pre-screened geographically eligible live job board listings (0-indexed):
 ${candidatePool.map((o, i) => `[${i}] ${o.title} at ${o.company} | Location: ${o.location} | Source: ${o.sourceName} | Summary: ${o.summary.slice(0, 140)}`).join('\n')}
 
 INSTRUCTIONS:
-1. Select up to 8 genuinely relevant listings (ordered best match first) from the 0-indexed list above. EXCLUDE clearly off-topic roles (e.g. do not pick cybersecurity/SOC roles for a business operations query, or unrelated regions if better location matches exist).
-2. If fewer than 8 are truly relevant, return only the relevant ones (at least 1 if any are reasonably adjacent).
-3. For each selected item, write a crisp, honest 1-sentence whyItFits tailored to the search/candidate.
-4. Provide a concise 1-sentence marketNote summarizing the openings returned.`;
+1. Select up to 8 genuinely relevant listings (ordered best match first) from the 0-indexed list above. EXCLUDE clearly off-topic roles or any listing that conflicts with "${cleanLocation}" or work mode "${cleanWorkMode}".
+2. Never relax location rules or add unrelated roles just to fill slots. If fewer than 8 are relevant, return only the qualifying ones—or return an empty selected array [] if none match.
+3. For each selected item, write a crisp, honest 1-sentence whyItFits tailored to the search/candidate (plain text, no HTML).
+4. Provide a concise 1-sentence marketNote accurately reflecting the exact number of openings you selected.`;
 
           const enrichedRes = await generateStructuredWithFallback(
             ai,
-            'You are Agent Roger 2.0, an objective career strategist. Curate only genuinely relevant live openings from the provided pool without inventing new listings.',
+            'You are Agent Roger 2.0, an objective career strategist. Curate only genuinely relevant live openings from the provided pool without inventing new listings or relaxing geographic constraints.',
             enrichPrompt,
             enrichSchema
           );
@@ -1623,26 +1772,28 @@ INSTRUCTIONS:
           }>(enrichedRes.text || '', 'Job Fit Enrichment');
 
           if (enriched.marketNote) {
-            marketNote = String(enriched.marketNote).slice(0, 420);
+            marketNote = sanitizeJobText(enriched.marketNote).slice(0, 420);
           }
 
-          if (Array.isArray(enriched.selected) && enriched.selected.length > 0) {
+          if (Array.isArray(enriched.selected)) {
             const used = new Set<number>();
             const curated: LiveJobOpening[] = [];
             for (const entry of enriched.selected) {
               const idx = Number(entry.index);
               if (Number.isInteger(idx) && idx >= 0 && idx < candidatePool.length && !used.has(idx)) {
                 used.add(idx);
-                curated.push({
-                  ...candidatePool[idx],
-                  whyItFits: entry.whyItFits
-                    ? String(entry.whyItFits).slice(0, 260)
-                    : candidatePool[idx].whyItFits,
-                });
+                curated.push(
+                  sanitizeJobOpening({
+                    ...candidatePool[idx],
+                    whyItFits: entry.whyItFits
+                      ? sanitizeJobText(entry.whyItFits).slice(0, 260)
+                      : candidatePool[idx].whyItFits,
+                  })
+                );
               }
               if (curated.length >= 8) break;
             }
-            openings = curated;
+            openings = filterEligibleJobOpenings(curated, cleanLocation, cleanWorkMode);
           } else {
             openings = candidatePool.slice(0, 8);
           }
@@ -1656,20 +1807,29 @@ INSTRUCTIONS:
           uri: o.applyUrl,
         }));
       } else {
-        marketNote = `No direct live feed hits were found for "${cleanQuery}" right now. Use the verified Google Jobs, LinkedIn, and Indeed search links above to inspect all active employer postings in ${cleanLocation}.`;
+        openings = [];
+        groundingSources = [];
+        marketNote = `0 eligible live openings found for "${cleanQuery}" in ${cleanLocation}${cleanWorkMode !== 'any' ? ` (${cleanWorkMode})` : ''}. Use the Google Jobs, LinkedIn, or Indeed links above to search active employer postings directly.`;
       }
     }
+
+    const reconciled = reconcileJobSearchResponse({
+      query: cleanQuery,
+      location: cleanLocation,
+      workMode: cleanWorkMode,
+      marketNote,
+      openings,
+      groundingSources,
+    });
 
     const payload: JobSearchResponse = {
       query: cleanQuery,
       location: cleanLocation,
       workMode: cleanWorkMode,
       searchedAt: new Date().toISOString(),
-      marketNote:
-        marketNote.trim() ||
-        `Live public listings gathered for "${cleanQuery}" in ${cleanLocation}. Click any opening to view the public posting or run a deep qualification audit.`,
-      openings,
-      groundingSources: groundingSources.slice(0, 10),
+      marketNote: reconciled.marketNote,
+      openings: reconciled.openings,
+      groundingSources: reconciled.groundingSources.slice(0, 10),
     };
 
     res.json(payload);
@@ -1678,7 +1838,7 @@ INSTRUCTIONS:
   }
 });
 
-// POST /api/improve-resume: Evidence-Grounded AI Resume Improver
+// POST /api/improve-resume: Evidence-Grounded AI Resume Improver + Deterministic Diagnostic
 app.post('/api/improve-resume', async (req: Request, res: Response) => {
   try {
     const {
@@ -1692,6 +1852,22 @@ app.post('/api/improve-resume', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Please provide at least 30 characters of resume text to improve.' });
       return;
     }
+
+    const normalizedForHash = resumeText.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    const fieldList = Array.isArray(interestedFields) ? interestedFields.map(String).sort() : [];
+    const cacheKey = crypto
+      .createHash('sha256')
+      .update(JSON.stringify({ r: normalizedForHash, t: String(targetRole).trim(), f: fieldList, m: String(focusMode) }))
+      .digest('hex');
+
+    const cached = improveResumeCache.get(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
+    // 100% deterministic, reproducible scores anchored on actual resume signals (never penalized for privacy redactions)
+    const deterministic = computeDeterministicResumeDiagnostics(resumeText, String(targetRole || ''));
 
     const ai = getGeminiClient();
 
@@ -1707,12 +1883,18 @@ app.post('/api/improve-resume', async (req: Request, res: Response) => {
 STRICT INTEGRITY RULES:
 1. NEVER fabricate employers, job titles, dates, degrees, certifications, or fake statistics.
 2. When a bullet would benefit from quantification not present in the original resume, insert an honest bracketed placeholder (e.g., "[e.g., reduced cycle time by X%]") so the candidate fills in real numbers.
-3. Preserve all truthful career history while dramatically elevating clarity, structure, strong action verbs, and ATS alignment.
-4. Primary optimization focus: ${focusGuidance[focusMode] || focusGuidance.impact}`;
+3. Preserve anonymized/redacted identifiers (such as "Candidate A", "[Phone]", "[Email]", "[LinkedIn URL]") cleanly without penalizing or complaining about missing contact info.
+4. Populate "structuredResume" thoroughly with every section, skill group, job role, date, and individual bullet point so the resume renders on a crisp, multi-line, printer-ready document page (never condensed into one paragraph).
+5. Primary optimization focus: ${focusGuidance[focusMode] || focusGuidance.impact}`;
 
     const userPrompt = `Audit and improve the following resume.
 ${targetRole ? `Target Role: ${targetRole}` : ''}
-${Array.isArray(interestedFields) && interestedFields.length > 0 ? `Target Fields: ${interestedFields.join(', ')}` : ''}
+${fieldList.length > 0 ? `Target Fields: ${fieldList.join(', ')}` : ''}
+
+Pre-verified Objective Scores (for alignment with your qualitative diagnosis):
+- Clarity Score: ${deterministic.clarityScore}/100 (${deterministic.details.clarityNote})
+- ATS Readiness Score: ${deterministic.atsReadinessScore}/100 (${deterministic.details.atsNote})
+- Impact Framing Score: ${deterministic.impactScore}/100 (${deterministic.details.impactNote})
 
 --- ORIGINAL RESUME ---
 ${resumeText.slice(0, 35000)}`;
@@ -1721,9 +1903,6 @@ ${resumeText.slice(0, 35000)}`;
       type: Type.OBJECT,
       properties: {
         overallDiagnosis: { type: Type.STRING, description: 'Clear 2-3 sentence diagnosis of what works well and what holds this resume back.' },
-        clarityScore: { type: Type.INTEGER, description: '0-100 score for current resume readability and clarity.' },
-        atsReadinessScore: { type: Type.INTEGER, description: '0-100 score for ATS structure and keyword visibility.' },
-        impactScore: { type: Type.INTEGER, description: '0-100 score for quantified results and strong action framing.' },
         keyUpgrades: {
           type: Type.ARRAY,
           items: {
@@ -1739,28 +1918,32 @@ ${resumeText.slice(0, 35000)}`;
         },
         recommendedKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
         formattingRecommendations: { type: Type.ARRAY, items: { type: Type.STRING } },
-        improvedResumeText: { type: Type.STRING, description: 'Complete, polished, ATS-clean plain-text resume ready for editing, copying, or printing.' },
+        structuredResume: STRUCTURED_RESUME_SCHEMA,
       },
       required: [
         'overallDiagnosis',
-        'clarityScore',
-        'atsReadinessScore',
-        'impactScore',
         'keyUpgrades',
         'recommendedKeywords',
         'formattingRecommendations',
-        'improvedResumeText',
+        'structuredResume',
       ],
     };
 
     const response = await generateStructuredWithFallback(ai, systemInstruction, userPrompt, improveSchema);
     const parsed = parseModelJson<any>(response.text || '', 'Resume Improver');
 
+    const structuredResume = sanitizeStructuredResume(parsed.structuredResume, 'Candidate');
+    const formattedText =
+      structuredResume && (structuredResume.experience.length > 0 || structuredResume.summary)
+        ? formatStructuredResumeToText(structuredResume)
+        : normalizeCondensedResumeText(String(parsed.improvedResumeText || resumeText));
+
     const result: ResumeImprovementResult = {
       overallDiagnosis: String(parsed.overallDiagnosis || 'Resume audit completed.'),
-      clarityScore: Math.min(100, Math.max(20, Math.round(Number(parsed.clarityScore) || 72))),
-      atsReadinessScore: Math.min(100, Math.max(20, Math.round(Number(parsed.atsReadinessScore) || 70))),
-      impactScore: Math.min(100, Math.max(20, Math.round(Number(parsed.impactScore) || 65))),
+      clarityScore: deterministic.clarityScore,
+      atsReadinessScore: deterministic.atsReadinessScore,
+      impactScore: deterministic.impactScore,
+      diagnosticDetails: deterministic.details,
       keyUpgrades: (Array.isArray(parsed.keyUpgrades) ? parsed.keyUpgrades : []).slice(0, 6).map((u: any) => ({
         section: String(u.section || 'Experience'),
         before: String(u.before || ''),
@@ -1769,8 +1952,15 @@ ${resumeText.slice(0, 35000)}`;
       })),
       recommendedKeywords: (Array.isArray(parsed.recommendedKeywords) ? parsed.recommendedKeywords : []).slice(0, 14).map(String),
       formattingRecommendations: (Array.isArray(parsed.formattingRecommendations) ? parsed.formattingRecommendations : []).slice(0, 6).map(String),
-      improvedResumeText: String(parsed.improvedResumeText || resumeText),
+      improvedResumeText: formattedText,
+      structuredResume,
     };
+
+    if (improveResumeCache.size >= 100) {
+      const oldestKey = improveResumeCache.keys().next().value;
+      if (oldestKey) improveResumeCache.delete(oldestKey);
+    }
+    improveResumeCache.set(cacheKey, result);
 
     res.json(result);
   } catch (error: any) {
@@ -1795,13 +1985,13 @@ app.post('/api/build-resume', async (req: Request, res: Response) => {
 
     const ai = getGeminiClient();
 
-    const systemInstruction = `You are Agent Roger 2.0, a supportive, expert career coach and resume writer helping job seekers—including first-time resume builders, students, early-career candidates, and career switchers—turn plain-language notes into a crisp, recruiter-ready, ATS-friendly resume.
+    const systemInstruction = `You are Agent Roger 2.0, a supportive, expert career coach and resume writer helping job seekers—including first-time resume builders, students, early-career candidates, and career switchers—turn plain-language notes into a crisp, recruiter-ready, printer-ready resume.
 
 STRICT INTEGRITY RULES:
 1. Build ONLY from the details supplied by the user. NEVER invent employers, degrees, certifications, or fake metrics.
 2. Transform casual or plain-language notes (including internships, school projects, retail/hospitality leadership, military, freelance, or volunteer work) into strong, confident, action-oriented resume bullet points.
 3. Where helpful metrics could strengthen a bullet later, add gentle optional placeholders like "[optional: add team size or % impact]".
-4. Produce a clean, well-structured plain-text resume ("formattedResumeText") with clear uppercase section headings (PROFESSIONAL SUMMARY, CORE COMPETENCIES, EXPERIENCE & PROJECTS, EDUCATION, CERTIFICATIONS) and clean bullet markers ("• ").`;
+4. Populate "structuredResume" thoroughly with separate contact items, professional headline, summary, categorized skill groups, individual experience entries with clean bullet arrays, education, and certifications so the document renders cleanly onto a printer-ready resume sheet.`;
 
     const expLines = (input.experiences || [])
       .filter((e) => e.roleTitle?.trim() || e.organization?.trim() || e.notes?.trim())
@@ -1819,7 +2009,7 @@ STRICT INTEGRITY RULES:
       )
       .join('\n');
 
-    const userPrompt = `Build a polished, ATS-friendly resume from the following candidate intake:
+    const userPrompt = `Build a polished, printer-ready resume from the following candidate intake:
 
 Name: ${input.fullName || 'Candidate Name'}
 Email: ${input.email || ''}
@@ -1850,21 +2040,28 @@ ${input.certificationsOrAwards || 'None provided'}`;
         headline: { type: Type.STRING, description: 'Strong target professional headline.' },
         professionalSummary: { type: Type.STRING, description: 'Compelling 3-line executive/professional summary.' },
         coreCompetencies: { type: Type.ARRAY, items: { type: Type.STRING }, description: '8 to 14 crisp skill keywords.' },
-        formattedResumeText: { type: Type.STRING, description: 'Complete, ready-to-use, cleanly formatted resume document.' },
+        structuredResume: STRUCTURED_RESUME_SCHEMA,
         builderNotes: { type: Type.ARRAY, items: { type: Type.STRING }, description: '2 to 4 brief coaching notes explaining how Agent Roger framed their background.' },
         nextStepTips: { type: Type.ARRAY, items: { type: Type.STRING }, description: '2 to 3 actionable tips to personalize or quantify further.' },
       },
-      required: ['headline', 'professionalSummary', 'coreCompetencies', 'formattedResumeText', 'builderNotes', 'nextStepTips'],
+      required: ['headline', 'professionalSummary', 'coreCompetencies', 'structuredResume', 'builderNotes', 'nextStepTips'],
     };
 
     const response = await generateStructuredWithFallback(ai, systemInstruction, userPrompt, buildSchema);
     const parsed = parseModelJson<any>(response.text || '', 'Resume Builder');
 
+    const structuredResume = sanitizeStructuredResume(parsed.structuredResume, input.fullName || 'Candidate Name');
+    const formattedResumeText =
+      structuredResume && (structuredResume.experience.length > 0 || structuredResume.summary)
+        ? formatStructuredResumeToText(structuredResume)
+        : normalizeCondensedResumeText(String(parsed.formattedResumeText || ''));
+
     const result: BuiltResumeResult = {
       headline: String(parsed.headline || input.targetFieldOrRole || 'Professional Resume'),
-      professionalSummary: String(parsed.professionalSummary || ''),
+      professionalSummary: String(parsed.professionalSummary || structuredResume?.summary || ''),
       coreCompetencies: (Array.isArray(parsed.coreCompetencies) ? parsed.coreCompetencies : []).slice(0, 16).map(String),
-      formattedResumeText: String(parsed.formattedResumeText || ''),
+      formattedResumeText,
+      structuredResume,
       builderNotes: (Array.isArray(parsed.builderNotes) ? parsed.builderNotes : []).slice(0, 5).map(String),
       nextStepTips: (Array.isArray(parsed.nextStepTips) ? parsed.nextStepTips : []).slice(0, 4).map(String),
     };

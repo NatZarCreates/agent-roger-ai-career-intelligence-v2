@@ -102,21 +102,21 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs animate-fade-in">
-      <div className="bg-white border border-slate-200 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F1822]/60 backdrop-blur-xs animate-fade-in">
+      <div className="bg-white border border-[#E5E2D9] w-full max-w-3xl rounded-2xl shadow-lg overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-[#F8FAFC]">
+        <div className="px-6 py-4 border-b border-[#E5E2D9] flex items-center justify-between bg-[#FAF8F4]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#1A2736] text-white flex items-center justify-center shrink-0">
               <Compass className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-[#0B192C] tracking-tight">
+              <h2 className="text-base sm:text-lg font-bold text-[#1A2736] tracking-tight">
                 {isFirstTimeOnboarding
                   ? 'Welcome! Tailor Your Career Discovery'
                   : 'Customize Your Career Fields & Preferences'}
               </h2>
-              <p className="text-xs sm:text-sm text-[#475569]">
+              <p className="text-xs sm:text-sm text-[#52606D]">
                 Pick industries you want to explore—or stay open and let Agent Roger show where you qualify best.
               </p>
             </div>
@@ -124,7 +124,7 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-[#475569] hover:text-[#0B192C] hover:bg-slate-200/70 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-[#52606D] hover:text-[#1A2736] hover:bg-[#ECE9E1] transition-colors cursor-pointer"
             aria-label="Close customization modal"
           >
             <X className="w-5 h-5" />
@@ -136,8 +136,8 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
           {/* Step 1: Discovery Mode — Explorer vs Focused */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#0052FF]" />
+              <h3 className="text-sm font-bold text-[#1A2736] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#255A92]" />
                 <span>1. How broad should Agent Roger search for you?</span>
               </h3>
             </div>
@@ -147,15 +147,15 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                 onClick={() => setExploring(true)}
                 className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                   exploring
-                    ? 'border-[#0052FF] bg-blue-50/60 ring-1 ring-[#0052FF]/30'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-[#255A92] bg-[#EAF1F8]/60 ring-1 ring-[#255A92]/25'
+                    : 'border-[#E5E2D9] bg-white hover:border-[#D2CDC0]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#0B192C]">Open to Exploring All Fields</span>
-                  {exploring && <Check className="w-4 h-4 text-[#0052FF] shrink-0" />}
+                  <span className="text-sm font-bold text-[#1A2736]">Open to Exploring All Fields</span>
+                  {exploring && <Check className="w-4 h-4 text-[#255A92] shrink-0" />}
                 </div>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
+                <p className="text-xs text-[#52606D] mt-1 leading-relaxed">
                   Great if you&apos;re unsure, early in your career, or switching paths. Agent Roger analyzes your transferable skills across every domain.
                 </p>
               </button>
@@ -165,15 +165,15 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                 onClick={() => setExploring(false)}
                 className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                   !exploring
-                    ? 'border-[#0052FF] bg-blue-50/60 ring-1 ring-[#0052FF]/30'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-[#255A92] bg-[#EAF1F8]/60 ring-1 ring-[#255A92]/25'
+                    : 'border-[#E5E2D9] bg-white hover:border-[#D2CDC0]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#0B192C]">Focus on Selected Fields</span>
-                  {!exploring && <Check className="w-4 h-4 text-[#0052FF] shrink-0" />}
+                  <span className="text-sm font-bold text-[#1A2736]">Focus on Selected Fields</span>
+                  {!exploring && <Check className="w-4 h-4 text-[#255A92] shrink-0" />}
                 </div>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
+                <p className="text-xs text-[#52606D] mt-1 leading-relaxed">
                   Prioritize your Top 10 job matches and career path comparisons around the specific industries you choose below.
                 </p>
               </button>
@@ -181,14 +181,14 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
           </section>
 
           {/* Step 2: Fields of Interest Multi-Select */}
-          <section className="space-y-3 pt-4 border-t border-slate-100">
+          <section className="space-y-3 pt-4 border-t border-[#E5E2D9]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-[#0D9488]" />
+                <h3 className="text-sm font-bold text-[#1A2736] flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-[#255A92]" />
                   <span>2. Career Fields & Domains You&apos;re Curious About</span>
                 </h3>
-                <p className="text-xs text-[#475569] mt-0.5">
+                <p className="text-xs text-[#52606D] mt-0.5">
                   Select as many as you like ({selectedFields.length}/15 selected) — or leave unselected to let your resume guide the search.
                 </p>
               </div>
@@ -196,7 +196,7 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedFields([])}
-                  className="text-xs font-semibold text-[#475569] hover:text-[#0B192C] cursor-pointer"
+                  className="text-xs font-semibold text-[#52606D] hover:text-[#1A2736] cursor-pointer"
                 >
                   Clear selections
                 </button>
@@ -213,17 +213,17 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                     onClick={() => toggleField(field.label)}
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
                       active
-                        ? 'border-[#0052FF] bg-[#0052FF]/8 text-[#0B192C]'
-                        : 'border-slate-200 bg-white hover:border-slate-300 text-[#0B192C]'
+                        ? 'border-[#255A92] bg-[#EAF1F8]/60 text-[#1A2736]'
+                        : 'border-[#E5E2D9] bg-white hover:border-[#D2CDC0] text-[#1A2736]'
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#0B192C] leading-snug">{field.label}</div>
-                      <div className="text-[11px] text-[#475569] mt-0.5 line-clamp-1">{field.description}</div>
+                      <div className="text-xs font-bold text-[#1A2736] leading-snug">{field.label}</div>
+                      <div className="text-[11px] text-[#52606D] mt-0.5 line-clamp-1">{field.description}</div>
                     </div>
                     <div
                       className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${
-                        active ? 'bg-[#0052FF] border-[#0052FF] text-white' : 'border-slate-300 bg-white'
+                        active ? 'bg-[#255A92] border-[#255A92] text-white' : 'border-[#D2CDC0] bg-white'
                       }`}
                     >
                       {active && <Check className="w-3 h-3" />}
@@ -246,12 +246,12 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                   }
                 }}
                 placeholder="Add another field (e.g. Clean Energy, Sports Analytics, Supply Chain)..."
-                className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15"
+                className="ar-input flex-1 text-xs sm:text-sm py-2"
               />
               <button
                 type="button"
                 onClick={handleAddCustomField}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F8FAFC] hover:bg-slate-200 border border-slate-200 text-xs font-bold text-[#0B192C] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="ar-btn-secondary px-3.5 py-2 text-xs whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Field</span>
@@ -268,7 +268,7 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                       key={cf}
                       type="button"
                       onClick={() => toggleField(cf)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-[#0052FF] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#EAF1F8] border border-[#C5D7EA] text-xs font-semibold text-[#1D4672] cursor-pointer"
                     >
                       <span>{cf}</span>
                       <X className="w-3 h-3" />
@@ -279,9 +279,9 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
           </section>
 
           {/* Step 3: Career Stage & Optional Specific Target */}
-          <section className="space-y-4 pt-4 border-t border-slate-100">
-            <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#059669]" />
+          <section className="space-y-4 pt-4 border-t border-[#E5E2D9]">
+            <h3 className="text-sm font-bold text-[#1A2736] flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#255A92]" />
               <span>3. Your Career Stage & Optional Target Role</span>
             </h3>
 
@@ -296,20 +296,20 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                     onClick={() => setStage(key)}
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-[#0052FF] bg-blue-50/60 ring-1 ring-[#0052FF]/25'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-[#255A92] bg-[#EAF1F8]/60 ring-1 ring-[#255A92]/25'
+                        : 'border-[#E5E2D9] bg-white hover:border-[#D2CDC0]'
                     }`}
                   >
-                    <div className="text-xs font-bold text-[#0B192C]">{info.label}</div>
-                    <div className="text-[11px] text-[#475569] mt-0.5 leading-snug">{info.hint}</div>
+                    <div className="text-xs font-bold text-[#1A2736]">{info.label}</div>
+                    <div className="text-[11px] text-[#52606D] mt-0.5 leading-snug">{info.hint}</div>
                   </button>
                 );
               })}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0B192C] mb-1.5 flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 text-[#0052FF]" />
+              <label className="block text-xs font-bold text-[#1A2736] mb-1.5 flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5 text-[#255A92]" />
                 <span>Optional Specific Role You&apos;re Curious About (You can leave this blank)</span>
               </label>
               <input
@@ -317,21 +317,21 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                 value={roleFocus}
                 onChange={(e) => setRoleFocus(e.target.value)}
                 placeholder="e.g. Technical Product Manager, Customer Success Lead, Data Analyst — or leave empty"
-                className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15"
+                className="ar-input text-xs sm:text-sm"
               />
             </div>
           </section>
 
           {/* Step 4: Location, Work Style & Salary */}
-          <section className="space-y-3 pt-4 border-t border-slate-100">
-            <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#0D9488]" />
+          <section className="space-y-3 pt-4 border-t border-[#E5E2D9]">
+            <h3 className="text-sm font-bold text-[#1A2736] flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#255A92]" />
               <span>4. Location, Work Style & Compensation Baseline</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-bold text-[#475569] mb-1">Work Arrangement</label>
+                <label className="block text-xs font-bold text-[#52606D] mb-1">Work Arrangement</label>
                 <select
                   value={prefs.workLocationPreference}
                   onChange={(e) =>
@@ -340,7 +340,7 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
                       workLocationPreference: e.target.value as CareerPreferences['workLocationPreference'],
                     })
                   }
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
+                  className="ar-input bg-white text-xs sm:text-sm font-medium py-2"
                 >
                   <option value="flexible">Flexible (Remote, Hybrid, or On-site)</option>
                   <option value="remote_only">Remote Only</option>
@@ -350,39 +350,39 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#475569] mb-1">Preferred Location(s)</label>
+                <label className="block text-xs font-bold text-[#52606D] mb-1">Preferred Location(s)</label>
                 <input
                   type="text"
                   value={prefs.targetLocations}
                   onChange={(e) => setPrefs({ ...prefs, targetLocations: e.target.value })}
                   placeholder="e.g. United States, Austin TX, Remote"
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
+                  className="ar-input text-xs sm:text-sm py-2"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#475569] mb-1 flex items-center gap-1">
-                  <DollarSign className="w-3.5 h-3.5 text-[#059669]" />
+                <label className="block text-xs font-bold text-[#52606D] mb-1 flex items-center gap-1">
+                  <DollarSign className="w-3.5 h-3.5 text-[#235342]" />
                   <span>Target Base Salary ({prefs.currency})</span>
                 </label>
                 <input
                   type="number"
                   value={prefs.targetSalary}
                   onChange={(e) => setPrefs({ ...prefs, targetSalary: Math.max(0, Number(e.target.value) || 0) })}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-mono tabular-nums font-semibold text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
+                  className="ar-input text-xs sm:text-sm font-mono tabular-nums font-semibold py-2"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#475569] mb-1 flex items-center gap-1">
-                  <DollarSign className="w-3.5 h-3.5 text-[#475569]" />
+                <label className="block text-xs font-bold text-[#52606D] mb-1 flex items-center gap-1">
+                  <DollarSign className="w-3.5 h-3.5 text-[#52606D]" />
                   <span>Minimum Acceptable Salary ({prefs.currency})</span>
                 </label>
                 <input
                   type="number"
                   value={prefs.minSalary}
                   onChange={(e) => setPrefs({ ...prefs, minSalary: Math.max(0, Number(e.target.value) || 0) })}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-mono tabular-nums font-semibold text-[#0B192C] focus:outline-none focus:border-[#0052FF]"
+                  className="ar-input text-xs sm:text-sm font-mono tabular-nums font-semibold py-2"
                 />
               </div>
             </div>
@@ -390,8 +390,8 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-[#475569]">
+        <div className="px-6 py-4 border-t border-[#E5E2D9] bg-[#FAF8F4] flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-[#52606D]">
             {isSignedIn
               ? 'Your selections are securely saved to your personal account.'
               : 'Applied to your free trial session — sign in anytime to save permanently.'}
@@ -400,7 +400,7 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0B192C] hover:bg-slate-200/70 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-[#52606D] hover:text-[#1A2736] hover:bg-[#ECE9E1] transition-colors cursor-pointer"
             >
               {isFirstTimeOnboarding ? 'Skip for Now' : 'Cancel'}
             </button>
@@ -408,7 +408,7 @@ export const CareerProfileModal: React.FC<CareerProfileModalProps> = ({
               type="button"
               disabled={isSaving}
               onClick={handleSubmit}
-              className="px-5 py-2 rounded-lg text-xs sm:text-sm font-bold text-white bg-[#0052FF] hover:bg-[#0041CC] transition-colors cursor-pointer disabled:opacity-60"
+              className="ar-btn-primary px-5 py-2 text-xs sm:text-sm disabled:opacity-60"
             >
               {isSaving ? 'Saving...' : 'Save Career Profile'}
             </button>

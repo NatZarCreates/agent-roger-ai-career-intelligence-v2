@@ -28,144 +28,161 @@ interface DimensionItem {
   isExcluded?: boolean;
 }
 
+const EMPTY_DIM: DimensionScore = {
+  score: 0,
+  weight: 0,
+  weightedScore: 0,
+  rationale: '',
+  strengths: [],
+  gaps: [],
+};
+
 export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }) => {
-  const { dimensions, totalWeightedScore, isProvisionalScore } = report;
-  const isCompExcluded = !report.compensationDisclosed || dimensions.compensationAlignment.isExcluded;
+  const totalWeightedScore = report.totalWeightedScore ?? 0;
+  const isProvisionalScore = report.isProvisionalScore;
+  const rawDims = report.dimensions || ({} as CareerIntelligenceReport['dimensions']);
+  const tech = rawDims.technicalCompetency || { ...EMPTY_DIM, weight: 0.3 };
+  const scope = rawDims.demonstratedScopeAndImpact || { ...EMPTY_DIM, weight: 0.25 };
+  const transfer = rawDims.transferableSkills || { ...EMPTY_DIM, weight: 0.15 };
+  const comp = rawDims.compensationAlignment || { ...EMPTY_DIM, weight: 0.15 };
+  const careerAdv = rawDims.careerAdvancement || { ...EMPTY_DIM, weight: 0.15 };
+
+  const isCompExcluded = !report.compensationDisclosed || Boolean(comp.isExcluded);
 
   const items: DimensionItem[] = [
     {
       id: 'technicalCompetency',
-      name: 'Technical Competency',
-      weightLabel: isCompExcluded ? '35.3% Weight (Redistributed)' : '30% Weight',
-      weightNum: dimensions.technicalCompetency.weight,
+      name: 'Core Skills & Tools',
+      weightLabel: isCompExcluded ? '35% of Score' : '30% of Score',
+      weightNum: tech.weight ?? 0.3,
       icon: Cpu,
-      description: 'Depth of hands-on technical knowledge, programming languages, system tooling, and domain frameworks.',
-      data: dimensions.technicalCompetency,
+      description: 'Hands-on skills, tools, software, and job-specific knowledge.',
+      data: tech,
     },
     {
       id: 'demonstratedScopeAndImpact',
-      name: 'Demonstrated Scope & Impact',
-      weightLabel: isCompExcluded ? '29.4% Weight (Redistributed)' : '25% Weight',
-      weightNum: dimensions.demonstratedScopeAndImpact.weight,
+      name: 'Experience & Impact',
+      weightLabel: isCompExcluded ? '29% of Score' : '25% of Score',
+      weightNum: scope.weight ?? 0.25,
       icon: TrendingUp,
-      description: 'Verifiable business scale, system throughput metrics, architecture complexity, and organizational leadership.',
-      data: dimensions.demonstratedScopeAndImpact,
+      description: 'Real results, project ownership, leadership, and scale of your work.',
+      data: scope,
     },
     {
       id: 'transferableSkills',
       name: 'Transferable Skills',
-      weightLabel: isCompExcluded ? '17.6% Weight (Redistributed)' : '15% Weight',
-      weightNum: dimensions.transferableSkills.weight,
+      weightLabel: isCompExcluded ? '18% of Score' : '15% of Score',
+      weightNum: transfer.weight ?? 0.15,
       icon: Shuffle,
-      description: 'Cross-functional communication, velocity, adaptive problem solving, and adjacent technology mastery.',
-      data: dimensions.transferableSkills,
+      description: 'Adaptable strengths like communication, problem solving, and related experience.',
+      data: transfer,
     },
     {
       id: 'compensationAlignment',
-      name: 'Compensation Alignment',
-      weightLabel: isCompExcluded ? 'EXCLUDED (0% Weight)' : '15% Weight',
-      weightNum: dimensions.compensationAlignment.weight,
+      name: 'Pay & Expectations',
+      weightLabel: isCompExcluded ? 'Pay Not Listed' : '15% of Score',
+      weightNum: comp.weight ?? 0.15,
       icon: DollarSign,
-      description: 'Alignment between candidate salary expectations, compensation flexibility, and position budget range.',
-      data: dimensions.compensationAlignment,
+      description: 'How the listed pay range lines up with your target salary.',
+      data: comp,
       isExcluded: isCompExcluded,
     },
     {
       id: 'careerAdvancement',
-      name: 'Career Advancement',
-      weightLabel: isCompExcluded ? '17.6% Weight (Redistributed)' : '15% Weight',
-      weightNum: dimensions.careerAdvancement.weight,
+      name: 'Career Growth Fit',
+      weightLabel: isCompExcluded ? '18% of Score' : '15% of Score',
+      weightNum: careerAdv.weight ?? 0.15,
       icon: Compass,
-      description: 'Strategic trajectory match, promotion velocity, and alignment with candidate stated career objectives.',
-      data: dimensions.careerAdvancement,
+      description: 'Whether this role is a natural step forward for your career path.',
+      data: careerAdv,
     },
   ];
 
   const getBarColor = (score: number, excluded?: boolean) => {
-    if (excluded) return 'bg-slate-300';
-    if (score >= 85) return 'bg-[#059669]';
-    if (score >= 70) return 'bg-[#155EEF]';
-    if (score >= 55) return 'bg-[#D97706]';
-    return 'bg-[#DC2626]';
+    if (excluded) return 'bg-[#D2CDC0]';
+    if (score >= 85) return 'bg-[#235342]';
+    if (score >= 70) return 'bg-[#255A92]';
+    if (score >= 55) return 'bg-[#A66B20]';
+    return 'bg-[#B43C3C]';
   };
 
   return (
     <div id="dimension-breakdown" className="space-y-6">
-      {/* Header with Formula Explanation */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      {/* Header with Plain-English Score Explanation */}
+      <div className="ar-card rounded-2xl p-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#E5E2D9]">
           <div>
             <div className="flex items-center gap-2">
-              <Calculator className="w-5 h-5 text-[#155EEF]" />
-              <h3 className="text-base font-bold text-[#102A43] tracking-tight">
-                Explainable Weighted Fit Dimensions
+              <Calculator className="w-5 h-5 text-[#255A92]" />
+              <h3 className="text-base font-bold text-[#1A2736] tracking-tight">
+                How Your Score Was Calculated
               </h3>
             </div>
-            <p className="text-xs text-[#475569] mt-0.5 font-normal">
+            <p className="text-xs text-[#52606D] mt-0.5 font-normal">
               {isCompExcluded
-                ? 'Provisional 4-dimension evaluation with redistributed proportional weights (Compensation excluded)'
-                : 'Transparent, programmatic scoring across 5 core career intelligence pillars'}
+                ? 'Since this job didn’t list pay, your score is calculated across the 4 areas below.'
+                : 'Your overall match score broken down into 5 clear areas.'}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             {isProvisionalScore && (
-              <span className="text-[11px] px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-[#D97706] font-mono font-bold flex items-center gap-1">
-                <AlertTriangle className="w-3 h-3 text-[#D97706]" />
-                Provisional Fit
+              <span className="ar-badge ar-badge-caution font-mono">
+                <AlertTriangle className="w-3 h-3 text-[#A66B20]" />
+                Provisional Score
               </span>
             )}
-            <div className="px-3.5 py-1.5 rounded-lg bg-[#F3F6FB] border border-slate-200 text-xs font-mono text-[#102A43]">
-              Total Score: <strong className="text-[#155EEF] font-bold">{totalWeightedScore} / 100</strong>
+            <div className="px-3.5 py-1.5 rounded-lg bg-[#FAF8F4] border border-[#E5E2D9] text-xs font-mono text-[#1A2736]">
+              Total Match: <strong className="text-[#255A92] font-bold">{totalWeightedScore} / 100</strong>
             </div>
           </div>
         </div>
 
-        {/* Mathematical Formula Callout */}
-        <div className="mt-4 p-3.5 bg-[#F3F6FB] rounded-xl border border-slate-200 text-xs text-[#102A43] font-mono overflow-x-auto custom-scrollbar-subtle space-y-2">
+        {/* Simple Calculation Summary */}
+        <div className="mt-4 p-3.5 bg-[#FAF8F4] rounded-xl border border-[#E5E2D9] text-xs text-[#1A2736] font-mono overflow-x-auto custom-scrollbar-subtle space-y-2">
           <div className="flex items-center justify-between">
-            <div className="text-[11px] text-[#475569] font-sans font-bold flex items-center gap-1.5">
-              <Percent className="w-3.5 h-3.5 text-[#155EEF]" />
-              <span>{isCompExcluded ? 'Provisional Redistributed Formula:' : 'Standard Approved Formula:'}</span>
+            <div className="text-[11px] text-[#52606D] font-sans font-bold flex items-center gap-1.5">
+              <Percent className="w-3.5 h-3.5 text-[#255A92]" />
+              <span>{isCompExcluded ? 'Score Breakdown (Pay Excluded):' : 'Score Breakdown:'}</span>
             </div>
             {isCompExcluded && (
-              <span className="text-[10px] text-[#D97706] bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-sans font-bold">
-                Weights scaled from 85% base to 100% total
+              <span className="text-[10px] text-[#A66B20] bg-[#FBF5EB] px-2 py-0.5 rounded border border-[#E9D6B6] font-sans font-bold">
+                Rebalanced across 4 areas
               </span>
             )}
           </div>
 
           {isCompExcluded ? (
-            <div className="flex items-center gap-2 whitespace-nowrap text-[#102A43] text-xs">
+            <div className="flex items-center gap-2 whitespace-nowrap text-[#1A2736] text-xs">
               <span className="font-bold">Score =</span>
-              <span className="text-[#155EEF] font-bold">({dimensions.technicalCompetency.score} × 30/85)</span>
+              <span className="text-[#255A92] font-bold">({tech.score ?? 0} × 30/85)</span>
               <span>+</span>
-              <span className="text-[#0891B2] font-bold">({dimensions.demonstratedScopeAndImpact.score} × 25/85)</span>
+              <span className="text-[#1A2736] font-bold">({scope.score ?? 0} × 25/85)</span>
               <span>+</span>
-              <span className="text-[#059669] font-bold">({dimensions.transferableSkills.score} × 15/85)</span>
+              <span className="text-[#235342] font-bold">({transfer.score ?? 0} × 15/85)</span>
               <span>+</span>
-              <span className="text-[#6366F1] font-bold">({dimensions.careerAdvancement.score} × 15/85)</span>
+              <span className="text-[#7A633E] font-bold">({careerAdv.score ?? 0} × 15/85)</span>
               <span>+</span>
-              <span className="text-[#475569] line-through font-medium">Comp [Excluded]</span>
+              <span className="text-[#52606D] line-through font-medium">Comp [Excluded]</span>
               <span>=</span>
-              <strong className="text-[#102A43] text-sm bg-white px-2 py-0.5 rounded border border-slate-300 font-black">
+              <strong className="text-[#1A2736] text-sm bg-white px-2 py-0.5 rounded border border-[#D2CDC0] font-black">
                 {totalWeightedScore}
               </strong>
             </div>
           ) : (
-            <div className="flex items-center gap-2 whitespace-nowrap text-[#102A43] text-xs">
+            <div className="flex items-center gap-2 whitespace-nowrap text-[#1A2736] text-xs">
               <span className="font-bold">Score =</span>
-              <span className="text-[#155EEF] font-bold">({dimensions.technicalCompetency.score} × 0.30)</span>
+              <span className="text-[#255A92] font-bold">({tech.score ?? 0} × 0.30)</span>
               <span>+</span>
-              <span className="text-[#0891B2] font-bold">({dimensions.demonstratedScopeAndImpact.score} × 0.25)</span>
+              <span className="text-[#1A2736] font-bold">({scope.score ?? 0} × 0.25)</span>
               <span>+</span>
-              <span className="text-[#059669] font-bold">({dimensions.transferableSkills.score} × 0.15)</span>
+              <span className="text-[#235342] font-bold">({transfer.score ?? 0} × 0.15)</span>
               <span>+</span>
-              <span className="text-[#D97706] font-bold">({dimensions.compensationAlignment.score} × 0.15)</span>
+              <span className="text-[#A66B20] font-bold">({comp.score ?? 0} × 0.15)</span>
               <span>+</span>
-              <span className="text-[#6366F1] font-bold">({dimensions.careerAdvancement.score} × 0.15)</span>
+              <span className="text-[#7A633E] font-bold">({careerAdv.score ?? 0} × 0.15)</span>
               <span>=</span>
-              <strong className="text-[#102A43] text-sm bg-white px-2 py-0.5 rounded border border-slate-300 font-black">
+              <strong className="text-[#1A2736] text-sm bg-white px-2 py-0.5 rounded border border-[#D2CDC0] font-black">
                 {totalWeightedScore}
               </strong>
             </div>
@@ -185,10 +202,10 @@ export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }
           return (
             <div
               key={item.id}
-              className={`rounded-2xl border bg-white p-5 shadow-xs flex flex-col justify-between transition-all ${
+              className={`ar-card rounded-2xl p-5 flex flex-col justify-between transition-all ${
                 isExcluded
-                  ? 'border-amber-200 bg-amber-50/15'
-                  : 'border-slate-200/90 hover:border-slate-300'
+                  ? 'border-[#E9D6B6] bg-[#FBF5EB]/40'
+                  : 'hover:border-[#D2CDC0]'
               }`}
             >
               <div>
@@ -197,15 +214,15 @@ export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }
                   <div className="flex items-center gap-2.5">
                     <div className={`p-2 rounded-lg border ${
                       isExcluded
-                        ? 'bg-amber-50 border-amber-200 text-[#D97706]'
-                        : 'bg-blue-50 border-blue-200 text-[#155EEF]'
+                        ? 'bg-[#FBF5EB] border-[#E9D6B6] text-[#A66B20]'
+                        : 'bg-[#EAF1F8] border-[#C5D7EA] text-[#255A92]'
                     }`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-[#102A43] tracking-tight">{item.name}</h4>
+                      <h4 className="text-sm font-bold text-[#1A2736] tracking-tight">{item.name}</h4>
                       <span className={`text-xs font-mono font-bold ${
-                        isExcluded ? 'text-[#D97706]' : 'text-[#155EEF]'
+                        isExcluded ? 'text-[#A66B20]' : 'text-[#255A92]'
                       }`}>
                         {item.weightLabel}
                       </span>
@@ -214,13 +231,13 @@ export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }
 
                   <div className="text-right font-mono">
                     {isExcluded ? (
-                      <span className="text-xs px-2 py-0.5 rounded bg-amber-50 text-[#D97706] border border-amber-200 font-bold block">
-                        NOT DISCLOSED
+                      <span className="text-xs px-2 py-0.5 rounded bg-[#FBF5EB] text-[#A66B20] border border-[#E9D6B6] font-bold block">
+                        NOT LISTED
                       </span>
                     ) : (
                       <>
-                        <span className="text-lg font-black text-[#102A43]">{score}</span>
-                        <span className="text-xs text-[#475569] block font-bold">/ 100</span>
+                        <span className="text-lg font-black text-[#1A2736]">{score}</span>
+                        <span className="text-xs text-[#52606D] block font-bold">/ 100</span>
                       </>
                     )}
                   </div>
@@ -228,14 +245,14 @@ export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }
 
                 {/* Progress Bar & Contribution */}
                 <div className="mt-4 space-y-1.5">
-                  <div className="flex justify-between text-xs font-mono text-[#475569]">
-                    <span className="font-semibold">{isExcluded ? 'Scoring Status' : 'Contribution to Total'}</span>
-                    <span className="text-[#102A43] font-bold">
-                      {isExcluded ? '0 pts (Excluded)' : `+${earnedContrib} / ${maxContrib} pts`}
+                  <div className="flex justify-between text-xs font-mono text-[#52606D]">
+                    <span className="font-semibold">{isExcluded ? 'Status' : 'Points Earned'}</span>
+                    <span className="text-[#1A2736] font-bold">
+                      {isExcluded ? 'Not counted' : `+${earnedContrib} / ${maxContrib} pts`}
                     </span>
                   </div>
 
-                  <div className="h-2.5 w-full bg-[#F3F6FB] border border-slate-200/60 rounded-full overflow-hidden">
+                  <div className="h-2.5 w-full bg-[#ECE9E1] border border-[#E5E2D9] rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full ${getBarColor(score, isExcluded)} transition-all duration-700`}
                       style={{ width: isExcluded ? '0%' : `${score}%` }}
@@ -244,20 +261,20 @@ export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }
                 </div>
 
                 {/* Description & Rationale */}
-                <p className="mt-3.5 text-xs text-[#475569] leading-relaxed">
+                <p className="mt-3.5 text-xs text-[#52606D] leading-relaxed">
                   {item.data.rationale}
                 </p>
 
                 {/* Strengths */}
                 {item.data.strengths && item.data.strengths.length > 0 && (
-                  <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-1.5">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#059669] flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" /> Validated Strengths
+                  <div className="mt-3.5 pt-3 border-t border-[#E5E2D9] space-y-1.5">
+                    <span className="text-xs font-bold text-[#235342] flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#235342]" /> What You Have
                     </span>
                     <ul className="space-y-1">
                       {item.data.strengths.slice(0, 3).map((str, sIdx) => (
-                        <li key={sIdx} className="text-xs text-[#102A43] flex items-start gap-1.5 leading-snug font-medium">
-                          <span className="text-[#059669] font-bold">•</span>
+                        <li key={sIdx} className="text-xs text-[#1A2736] flex items-start gap-1.5 leading-snug font-medium">
+                          <span className="text-[#235342] font-bold">•</span>
                           <span>{str}</span>
                         </li>
                       ))}
@@ -267,14 +284,14 @@ export const DimensionBreakdown: React.FC<DimensionBreakdownProps> = ({ report }
 
                 {/* Gaps */}
                 {item.data.gaps && item.data.gaps.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#D97706] flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 text-[#D97706]" /> Identified Notes & Gaps
+                  <div className="mt-3 pt-2.5 border-t border-[#E5E2D9] space-y-1.5">
+                    <span className="text-xs font-bold text-[#A66B20] flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 text-[#A66B20]" /> Notes &amp; Gaps
                     </span>
                     <ul className="space-y-1">
                       {item.data.gaps.slice(0, 3).map((gap, gIdx) => (
-                        <li key={gIdx} className="text-xs text-[#475569] flex items-start gap-1.5 leading-snug">
-                          <span className="text-[#D97706] font-bold">•</span>
+                        <li key={gIdx} className="text-xs text-[#52606D] flex items-start gap-1.5 leading-snug">
+                          <span className="text-[#A66B20] font-bold">•</span>
                           <span>{gap}</span>
                         </li>
                       ))}

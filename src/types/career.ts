@@ -262,6 +262,44 @@ export interface JobSearchResponse {
 
 // --- AI Resume Studio (Improver & Guided Builder) ---
 
+export interface StructuredResumeExperience {
+  roleTitle: string;
+  company: string;
+  location?: string;
+  dates?: string;
+  bullets: string[];
+}
+
+export interface StructuredResumeEducation {
+  credential: string;
+  institution: string;
+  year?: string;
+  details?: string;
+}
+
+export interface StructuredResumeSkillGroup {
+  category: string;
+  items: string[];
+}
+
+export interface StructuredResumeDocument {
+  fullNameOrLabel: string;
+  headline?: string;
+  contactItems: string[];
+  summary?: string;
+  skillGroups: StructuredResumeSkillGroup[];
+  experience: StructuredResumeExperience[];
+  education: StructuredResumeEducation[];
+  certifications?: string[];
+}
+
+export interface ResumeDiagnosticDetail {
+  clarityNote: string;
+  atsNote: string;
+  impactNote: string;
+  anonymizedHeaderRecognized: boolean;
+}
+
 export interface ResumeBulletRewrite {
   section: string;
   before: string;
@@ -274,10 +312,12 @@ export interface ResumeImprovementResult {
   clarityScore: number;
   atsReadinessScore: number;
   impactScore: number;
+  diagnosticDetails?: ResumeDiagnosticDetail;
   keyUpgrades: ResumeBulletRewrite[];
   recommendedKeywords: string[];
   formattingRecommendations: string[];
   improvedResumeText: string;
+  structuredResume?: StructuredResumeDocument;
 }
 
 export interface ResumeExperienceEntry {
@@ -317,6 +357,7 @@ export interface BuiltResumeResult {
   professionalSummary: string;
   coreCompetencies: string[];
   formattedResumeText: string;
+  structuredResume?: StructuredResumeDocument;
   builderNotes: string[];
   nextStepTips: string[];
 }
